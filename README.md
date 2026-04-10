@@ -1,106 +1,128 @@
-# 🤖 SignalBot IDX — Discord Trading Signal Bot
+# 🤖 SignalBot IDX v2.0.6
 
-Bot Discord untuk signal trading saham Indonesia (BEI/IDX) berbasis analisis teknikal otomatis.
+> Bot Discord untuk analisis teknikal & fundamental saham Bursa Efek Indonesia (BEI/IDX)
 
----
-
-## ✨ Fitur
-
-| Perintah | Fungsi |
-|---|---|
-| `!signal BBCA` | Analisa sinyal lengkap: RSI, MACD, BB, MA Cross, Stochastic, ADX |
-| `!price TLKM` | Harga terkini + perubahan harian |
-| `!scan` | Scan 20 saham watchlist sekaligus |
-| `!ihsg` | Info IHSG + sentimen pasar |
-| `!watchlist` | Tampilkan daftar saham yang dipantau |
-| Auto-Signal | Kirim sinyal otomatis jam 09:15 & 15:45 WIB (Senin–Jumat) |
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
+![discord.py](https://img.shields.io/badge/discord.py-2.3+-5865F2?style=flat&logo=discord&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green?style=flat)
+![Status](https://img.shields.io/badge/status-active-brightgreen?style=flat)
 
 ---
 
-## 🛠 Cara Install & Jalankan
+## ✨ Fitur Utama
 
-### Step 1 — Install Python 3.10+
-https://python.org
+| Kategori | Fitur |
+|----------|-------|
+| 📊 **Teknikal** | RSI, MACD, Bollinger Band, EMA, Supertrend, Ichimoku, ADX, ATR, OBV, MFI, CMF, Stochastic, PSAR |
+| 🔍 **Swing Screener** | 16 setup otomatis: VCP, Donchian, Pullback, Flat Base, Cup & Handle, Flag, dll |
+| 📈 **Chart** | Candlestick + indikator PNG, Full Chart, Pattern Chart |
+| 🧮 **Fundamental** | Scoring 0–100: Valuasi, Profitabilitas, Kesehatan, Growth + Graham Number |
+| 🔬 **Strategy Lab** | Backtest & bandingkan 11 strategi TA dengan biaya IDX realistis |
+| 🔔 **Alert Otomatis** | Breakout resistance/support setiap 15 menit jam bursa |
+| 📰 **News** | RSS global (Reuters, Investing.com) + Indonesia (CNBC ID, Bisnis.com, Kontan) |
+| 📚 **Edukasi** | 18 topik, kamus 30+ istilah, quiz harian interaktif |
+| 📝 **Journal** | Log sinyal otomatis + evaluasi akurasi harian |
 
-### Step 2 — Install library
+---
+
+## 📋 Command List
+
+```
+!signal [KODE]           → Full TA: 12 indikator + scoring + SL/TP
+!chart [KODE] [period]   → Candlestick chart PNG
+!sr [KODE]               → Support & Resistance
+!mtf [KODE]              → Multi-Timeframe (Daily/Weekly/4H)
+!scan [sektor]           → Scan 60 saham watchlist
+!swing [KODE]            → Swing screener 16 setup
+!fa [KODE]               → Analisis fundamental scoring 0-100
+!compare [K1] [K2]       → Perbandingan fundamental 2 saham
+!fascan                  → Scan undervalue seluruh watchlist
+!lab [KODE] [period]     → Strategy Lab backtest 11 strategi
+!volume [KODE]           → Scan volume spike
+!dividend [KODE]         → Info dividen lengkap
+!regime                  → Kondisi pasar IHSG saat ini
+!sizing [KODE] [modal]   → Kalkulasi position sizing
+!news [KODE/global/id]   → Berita pasar & emiten
+!edu [topik]             → Materi edukasi 18 topik
+!quiz                    → Mini quiz interaktif
+!replay [KODE]           → Validasi akurasi sinyal historis
+!help                    → Daftar lengkap command
+```
+
+---
+
+## ⚙️ Setup
+
+### 1. Clone & Install
+
 ```bash
+git clone https://github.com/gencode22/signalbot-idx.git
+cd signalbot-idx
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### Step 3 — Buat Discord Bot
-1. Buka https://discord.com/developers/applications
-2. **New Application** → beri nama → masuk menu **Bot**
-3. Klik **Reset Token** → copy token
-4. Aktifkan **MESSAGE CONTENT INTENT** di bagian Privileged Gateway Intents
-5. Pergi ke **OAuth2 → URL Generator**:
-   - Scope: `bot`
-   - Permissions: `Send Messages`, `Embed Links`, `Read Message History`
-6. Buka URL yang muncul → tambahkan bot ke server Discord kamu
+### 2. Konfigurasi `.env`
 
-### Step 4 — Konfigurasi .env
 ```bash
 cp .env.example .env
-# Edit .env, isi DISCORD_TOKEN dengan token botmu
 ```
 
-### Step 5 — Jalankan!
+Edit `.env`:
+
+```env
+DISCORD_TOKEN=your_bot_token_here
+SIGNAL_CHANNEL_ID=123456789
+BRIEF_CHANNEL_ID=123456789
+EDU_CHANNEL_ID=123456789
+ALERT_CHANNEL_ID=123456789
+JOURNAL_CHANNEL_ID=123456789
+```
+
+### 3. Jalankan
+
 ```bash
 python bot.py
 ```
 
 ---
 
-## 📊 API Data Saham
+## 🕐 Jadwal Otomatis (WIB)
 
-| API | Keterangan | Biaya |
-|---|---|---|
-| **Yahoo Finance** (`yfinance`) | Data OHLCV harian IDX, delay ~15 menit | ✅ GRATIS |
-| **IDX API (OHLC.dev / RapidAPI)** | Real-time tick data IDX via RapidAPI | 💰 Berbayar |
-| **GOAPI.io Stock IDX** | API saham IDX lokal Indonesia | 💰 Mulai Rp540.000/bln |
-
-Bot ini default menggunakan **yfinance (gratis)**. Ticker Yahoo Finance untuk IDX:
-tambahkan `.JK` → `BBCA.JK`, `TLKM.JK`, dst.
-
----
-
-## 🧮 Sistem Penilaian Sinyal
-
-| Indikator | Logika |
-|---|---|
-| RSI < 30 | +2 poin (oversold = potensi naik) |
-| RSI > 70 | -2 poin (overbought) |
-| MACD histogram positif | +2 poin (momentum bullish) |
-| MACD histogram negatif | -2 poin |
-| Harga dekat BB lower | +2 poin |
-| Harga dekat BB upper | -2 poin |
-| MA20 > MA50 (golden cross) | +1 poin |
-| Stochastic < 20 | +1 poin |
-
-**Total skor → Sinyal:**
-- ≥ +4 = 🟢 STRONG BUY
-- ≥ +2 = 🟩 BUY
-- ≤ -4 = 🔴 STRONG SELL
-- ≤ -2 = 🟥 SELL
-- Sisanya = 🟡 HOLD
+| Waktu | Tugas |
+|-------|-------|
+| 07:30 | Tip Pagi harian |
+| 08:00 Senin | Weekly Lesson |
+| 08:30 Senin | Weekly Fundamental Brief |
+| 08:45 | Morning Brief (IHSG, makro, top pick) |
+| 09:15 & 15:45 | Auto Signal Scan (top 5 BUY) |
+| 09:00–16:00 | Breakout Alert setiap 15 menit |
+| 12:15 | Midday Brief |
+| 13:00 | Quiz Siang |
+| 16:15 | Closing Brief |
+| 16:30 | Evaluasi Journal |
 
 ---
 
-## ⚙️ Kustomisasi
+## 🛠 Tech Stack
 
-Edit `WATCHLIST` di `bot.py` untuk tambah/hapus saham:
-```python
-WATCHLIST = ["BBCA", "BBRI", "TLKM", "SAHAM_LAINNYA", ...]
-```
-
-Edit jadwal auto-signal:
-```python
-is_open  = (h == 9 and 15 <= m < 20)   # 09:15 WIB
-is_close = (h == 15 and 45 <= m < 50)  # 15:45 WIB
-```
+- **Python 3.10+** — core language
+- **discord.py 2.3+** — Discord bot framework
+- **yfinance** — data OHLCV IDX (delay ~15 menit)
+- **pandas / numpy** — kalkulasi indikator
+- **mplfinance / matplotlib** — chart generation
+- **SQLite** — signal journal storage
+- **pytz** — timezone WIB (Asia/Jakarta)
 
 ---
 
 ## ⚠️ Disclaimer
 
-Bot ini dibuat untuk **tujuan edukatif**. Sinyal yang dihasilkan **BUKAN rekomendasi investasi resmi**.
-Investasi saham mengandung risiko kehilangan modal. Selalu lakukan riset mandiri (DYOR).
+> Bot ini dibuat untuk tujuan **edukasi** semata. Sinyal yang dihasilkan **bukan rekomendasi investasi resmi**. Selalu lakukan riset mandiri (DYOR) sebelum mengambil keputusan investasi.
+
+---
+
+## 📄 License
+
+MIT License — feel free to fork & modify.
