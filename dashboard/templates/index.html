@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignalBot IDX — Dashboard</title>
+  <style>
+    :root {
+      --bg:       #0f1117;
+      --bg2:      #1a1d27;
+      --bg3:      #242736;
+      --border:   #2e3347;
+      --text:     #e2e8f0;
+      --muted:    #8892a4;
+      --green:    #22c55e;
+      --red:      #ef4444;
+      --yellow:   #f59e0b;
+      --blue:     #3b82f6;
+      --purple:   #a855f7;
+      --cyan:     #06b6d4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 { font-size: 18px; font-weight: 700; color: var(--cyan); }
+    header h1 span { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+    #clock { color: var(--muted); font-size: 13px; }
+    .refresh-btn {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.2s;
+    }
+    .refresh-btn:hover { background: var(--border); }
+
+    /* ── LAYOUT ── */
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px 24px; }
+
+    /* ── MACRO ROW ── */
+    .macro-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .macro-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .macro-card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .macro-card .value { font-size: 20px; font-weight: 700; }
+    .macro-card .change { font-size: 12px; margin-top: 4px; }
+
+    /* ── REGIME BANNER ── */
+    .regime-banner {
+      border-radius: 10px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+    }
+    .regime-banner .badge {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+    .regime-banner .detail { color: var(--muted); font-size: 12px; }
+
+    /* ── FILTER BAR ── */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .filter-bar label { color: var(--muted); font-size: 12px; }
+    .filter-btn {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+    #search-input {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      width: 160px;
+      outline: none;
+    }
+    #search-input:focus { border-color: var(--blue); }
+
+    /* ── SIGNAL TABLE ── */
+    .table-wrap {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { background: var(--bg3); }
+    th {
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    th:hover { color: var(--text); }
+    th.sort-asc::after { content: " ↑"; color: var(--blue); }
+    th.sort-desc::after { content: " ↓"; color: var(--blue); }
+    td {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr:hover { background: var(--bg3); }
+    .loading-row td { text-align: center; color: var(--muted); padding: 40px; }
+
+    /* ── SIGNAL BADGES ── */
+    .sig {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .sig.strong-buy  { background: rgba(34,197,94,0.2);  color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+    .sig.buy         { background: rgba(34,197,94,0.1);  color: #86efac; border: 1px solid rgba(34,197,94,0.2); }
+    .sig.hold        { background: rgba(245,158,11,0.1); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+    .sig.sell        { background: rgba(239,68,68,0.1);  color: #fca5a5; border: 1px solid rgba(239,68,68,0.2); }
+    .sig.strong-sell { background: rgba(239,68,68,0.2);  color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+    .sig.loading     { background: var(--bg3); color: var(--muted); border: 1px solid var(--border); }
+
+    /* ── COLORS ── */
+    .up    { color: var(--green); }
+    .down  { color: var(--red); }
+    .flat  { color: var(--muted); }
+    .bull  { background: rgba(34,197,94,0.08); }
+    .bear  { background: rgba(239,68,68,0.08); }
+    .correction { background: rgba(245,158,11,0.08); }
+    .sideways   { background: rgba(99,102,241,0.08); }
+
+    /* ── SCORE BAR ── */
+    .score-wrap { display: flex; align-items: center; gap: 8px; }
+    .score-bar {
+      width: 60px; height: 5px; background: var(--bg3);
+      border-radius: 3px; overflow: hidden; flex-shrink: 0;
+    }
+    .score-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+    .score-num { font-size: 12px; color: var(--muted); min-width: 24px; }
+
+    /* ── RSI badge ── */
+    .rsi-val { font-size: 13px; font-weight: 600; }
+    .rsi-ob { color: var(--red); }
+    .rsi-os { color: var(--green); }
+    .rsi-mid { color: var(--text); }
+
+    /* ── EMA dots ── */
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 2px;
+    }
+    .dot.green { background: var(--green); }
+    .dot.red   { background: var(--red); }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 11px;
+      padding: 20px;
+      margin-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── SPINNER ── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── STATUS BAR ── */
+    #status-bar {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #progress-bar {
+      height: 2px;
+      background: var(--bg3);
+      border-radius: 1px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    #progress-fill {
+      height: 100%;
+      background: var(--blue);
+      border-radius: 1px;
+      transition: width 0.2s;
+      width: 0%;
+    }
+
+    @media (max-width: 768px) {
+      .container { padding: 12px; }
+      .macro-row { grid-template-columns: repeat(2, 1fr); }
+      td, th { padding: 8px 10px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📊 SignalBot IDX <span>Web Dashboard</span></h1>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <span id="clock"></span>
+    <button class="refresh-btn" onclick="loadAll()">⟳ Refresh</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- MACRO ROW -->
+  <div class="macro-row" id="macro-row">
+    <div class="macro-card"><div class="label">IHSG</div><div class="value" id="m-ihsg">—</div><div class="change" id="m-ihsg-chg">—</div></div>
+    <div class="macro-card"><div class="label">USD/IDR</div><div class="value" id="m-usd">—</div><div class="change" id="m-usd-chg">—</div></div>
+    <div class="macro-card"><div class="label">Gold (GC)</div><div class="value" id="m-gold">—</div><div class="change" id="m-gold-chg">—</div></div>
+    <div class="macro-card"><div class="label">Oil Brent</div><div class="value" id="m-oil">—</div><div class="change" id="m-oil-chg">—</div></div>
+    <div class="macro-card"><div class="label">Market Regime</div><div class="value" id="m-regime" style="font-size:15px;">—</div><div class="change" id="m-regime-detail">—</div></div>
+  </div>
+
+  <!-- FILTER -->
+  <div class="filter-bar">
+    <label>Sektor:</label>
+    <button class="filter-btn active" data-sektor="all" onclick="setSektor(this,'all')">Semua</button>
+    <button class="filter-btn" data-sektor="Perbankan" onclick="setSektor(this,'Perbankan')">Perbankan</button>
+    <button class="filter-btn" data-sektor="Energi & Tambang" onclick="setSektor(this,'Energi & Tambang')">Energi</button>
+    <button class="filter-btn" data-sektor="Industri" onclick="setSektor(this,'Industri')">Industri</button>
+    <button class="filter-btn" data-sektor="Telko & Teknologi" onclick="setSektor(this,'Telko & Teknologi')">Telko</button>
+    <button class="filter-btn" data-sektor="Consumer & Ritel" onclick="setSektor(this,'Consumer & Ritel')">Consumer</button>
+    <button class="filter-btn" data-sektor="Emas & Mineral" onclick="setSektor(this,'Emas & Mineral')">Emas</button>
+    <button class="filter-btn" data-sektor="Properti" onclick="setSektor(this,'Properti')">Properti</button>
+    <span style="margin-left:auto;">
+      <input id="search-input" type="text" placeholder="Cari kode..." oninput="filterTable()" />
+    </span>
+  </div>
+
+  <!-- STATUS + PROGRESS -->
+  <div id="status-bar"><span id="status-text">Memuat data...</span></div>
+  <div id="progress-bar"><div id="progress-fill"></div></div>
+
+  <!-- TABLE -->
+  <div class="table-wrap">
+    <table id="signal-table">
+      <thead>
+        <tr>
+          <th onclick="sortTable('code')">Kode</th>
+          <th onclick="sortTable('price')">Harga</th>
+          <th onclick="sortTable('pct')">% Chg</th>
+          <th onclick="sortTable('signal')">Signal</th>
+          <th onclick="sortTable('pct_score')">Score /100</th>
+          <th onclick="sortTable('confluence')">Conf /12</th>
+          <th onclick="sortTable('rsi')">RSI</th>
+          <th onclick="sortTable('adx')">ADX</th>
+          <th onclick="sortTable('vol_ratio')">Vol Ratio</th>
+          <th>EMA · ST</th>
+          <th onclick="sortTable('macd_hist')">MACD Hist</th>
+          <th>Update</th>
+        </tr>
+      </thead>
+      <tbody id="signal-tbody">
+        <tr class="loading-row"><td colspan="10"><span class="spinner"></span>Memuat sinyal...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>
+  SignalBot IDX Dashboard · Data dari yfinance (delay ~15 menit) · Bukan rekomendasi investasi resmi
+</footer>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let allData = [];
+  let currentSektor = 'all';
+  let sortKey = 'score';
+  let sortDir = -1; // -1 = desc, 1 = asc
+
+  // ── Clock ──────────────────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    const wib = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('clock').textContent =
+      `${pad(wib.getHours())}:${pad(wib.getMinutes())}:${pad(wib.getSeconds())} WIB`;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function fmtNum(n, decimals=0) {
+    if (n == null || isNaN(n)) return '—';
+    return n.toLocaleString('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  }
+  function pctClass(v) {
+    return v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
+  }
+  function scoreColor(s) {
+    if (s >= 6) return '#22c55e';
+    if (s >= 4) return '#4ade80';
+    if (s >= 3) return '#f59e0b';
+    return '#ef4444';
+  }
+  function scoreColor100(s) {
+    if (s >= 65) return '#22c55e';
+    if (s >= 55) return '#4ade80';
+    if (s >= 45) return '#f59e0b';
+    return '#ef4444';
+  }
+
+  // ── Macro ──────────────────────────────────────────────────────────────────
+  async function loadMacro() {
+    try {
+      const r = await fetch('/api/macro');
+      const d = await r.json();
+
+      const setMacro = (id, chgId, data, prefix='', decimals=2) => {
+        if (!data) { document.getElementById(id).textContent = 'N/A'; return; }
+        const el = document.getElementById(id);
+        const chgEl = document.getElementById(chgId);
+        el.textContent = prefix + fmtNum(data.price, decimals);
+        el.className = 'value ' + pctClass(data.pct);
+        const sign = data.pct >= 0 ? '+' : '';
+        chgEl.textContent = `${sign}${fmtNum(data.pct, 2)}%`;
+        chgEl.className = 'change ' + pctClass(data.pct);
+      };
+
+      setMacro('m-ihsg', 'm-ihsg-chg', d.IHSG, '', 0);
+      setMacro('m-usd', 'm-usd-chg', d.USDIDR, '', 0);
+      setMacro('m-gold', 'm-gold-chg', d.GOLD, '$', 2);
+      setMacro('m-oil', 'm-oil-chg', d.OIL, '$', 2);
+    } catch(e) { console.error('macro', e); }
+  }
+
+  async function loadRegime() {
+    try {
+      const r = await fetch('/api/regime');
+      const d = await r.json();
+      if (!d.regime) return;
+      const el = document.getElementById('m-regime');
+      const detail = document.getElementById('m-regime-detail');
+      el.textContent = d.regime;
+      const classMap = { 'BULL MARKET':'up', 'BEAR MARKET':'down', 'KOREKSI':'flat', 'SIDEWAYS':'flat' };
+      el.className = 'value ' + (classMap[d.regime] || 'flat');
+      detail.textContent = `IHSG ${fmtNum(d.ihsg,0)} | EMA50 ${fmtNum(d.ema50,0)} | EMA200 ${fmtNum(d.ema200,0)}`;
+      detail.className = 'change';
+    } catch(e) { console.error('regime', e); }
+  }
+
+  // ── Signal Scan ────────────────────────────────────────────────────────────
+  async function loadSignals(sektor = 'all') {
+    setStatus('Memuat sinyal watchlist...');
+    setProgress(5);
+    document.getElementById('signal-tbody').innerHTML =
+      '<tr class="loading-row"><td colspan="12"><span class="spinner"></span>Mengambil data dari yfinance... (maks ~60 detik pertama kali)</td></tr>';
+
+    try {
+      const url = sektor === 'all' ? '/api/scan' : `/api/scan?sektor=${encodeURIComponent(sektor)}`;
+      const r = await fetch(url);
+      setProgress(80);
+      const data = await r.json();
+      allData = data;
+      sortKey = 'pct_score'; sortDir = -1;
+      renderTable();
+      setProgress(100);
+      setStatus(`Data diperbarui · ${data.length} saham · ${new Date().toLocaleTimeString('id-ID')}`);
+      setTimeout(() => setProgress(0), 800);
+    } catch(e) {
+      setStatus('Error memuat data. Coba refresh.');
+      setProgress(0);
+      document.getElementById('signal-tbody').innerHTML =
+        '<tr class="loading-row"><td colspan="10">Gagal memuat data. Periksa koneksi atau server.</td></tr>';
+    }
+  }
+
+  function renderTable() {
+    const search = document.getElementById('search-input').value.toLowerCase();
+    let rows = [...allData];
+
+    // Filter search
+    if (search) {
+      rows = rows.filter(r => r.code.toLowerCase().includes(search));
+    }
+
+    // Sort
+    rows.sort((a, b) => {
+      let va = a[sortKey], vb = b[sortKey];
+      if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+      if (va == null) va = sortDir === -1 ? -Infinity : Infinity;
+      if (vb == null) vb = sortDir === -1 ? -Infinity : Infinity;
+      return sortDir * (va > vb ? -1 : va < vb ? 1 : 0);
+    });
+
+    // Update sort indicators
+    document.querySelectorAll('th').forEach(th => {
+      th.classList.remove('sort-asc','sort-desc');
+    });
+    const headers = ['code','price','pct','signal','pct_score','confluence','rsi','adx','vol_ratio','','macd_hist',''];
+    const idx = headers.indexOf(sortKey);
+    if (idx >= 0) {
+      const ths = document.querySelectorAll('th');
+      ths[idx].classList.add(sortDir === -1 ? 'sort-desc' : 'sort-asc');
+    }
+
+    if (rows.length === 0) {
+      document.getElementById('signal-tbody').innerHTML =
+        '<tr class="loading-row"><td colspan="12">Tidak ada data.</td></tr>';
+      return;
+    }
+
+    const tbody = document.getElementById('signal-tbody');
+    tbody.innerHTML = rows.map(r => {
+      const pctSign = r.pct >= 0 ? '+' : '';
+      const pctCls  = pctClass(r.pct);
+
+      const rsiCls   = r.rsi >= 70 ? 'rsi-ob' : r.rsi <= 30 ? 'rsi-os' : 'rsi-mid';
+      const rsiLabel = r.rsi >= 70 ? ' OB' : r.rsi <= 30 ? ' OS' : '';
+
+      const macdCls = r.macd_hist > 0 ? 'up' : r.macd_hist < 0 ? 'down' : 'flat';
+      const adxCls  = r.adx >= 25 ? 'up' : 'flat';
+
+      const ema50dot  = r.above_ema50  ? 'green' : 'red';
+      const ema200dot = r.above_ema200 ? 'green' : 'red';
+      const stClass   = r.supertrend === 'BULL' ? 'up' : 'down';
+
+      // pct_score 0–100 dari bot.py
+      const fillPct   = r.pct_score ?? 50;
+      const fillColor = scoreColor100(fillPct);
+
+      // confluence 0–12
+      const confFill  = Math.round(((r.confluence ?? 0) / 12) * 100);
+      const confColor = r.confluence >= 8 ? '#22c55e' : r.confluence >= 5 ? '#f59e0b' : '#ef4444';
+
+      const volCls = r.vol_ratio >= 2 ? 'up' : r.vol_ratio <= 0.5 ? 'down' : 'flat';
+
+      return `<tr>
+        <td><strong>${r.code}</strong></td>
+        <td>${fmtNum(r.price, 0)}</td>
+        <td class="${pctCls}">${pctSign}${fmtNum(r.pct, 2)}%</td>
+        <td><span class="sig ${r.signal_class}">${r.signal}</span></td>
+        <td>
+          <div class="score-wrap">
+            <div class="score-bar"><div class="score-fill" style="width:${fillPct}%;background:${fillColor}"></div></div>
+            <span class="score-num">${fillPct}</span>
+          </div>
+        </td>
+        <td>
+          <div class="score-wrap">
+            <div class="score-bar"><div class="score-fill" style="width:${confFill}%;background:${confColor}"></div></div>
+            <span class="score-num">${r.confluence ?? '—'}</span>
+          </div>
+        </td>
+        <td><span class="rsi-val ${rsiCls}">${r.rsi}${rsiLabel}</span></td>
+        <td class="${adxCls}">${fmtNum(r.adx, 1)}</td>
+        <td class="${volCls}">${fmtNum(r.vol_ratio, 2)}x</td>
+        <td>
+          <span class="dot ${ema50dot}" title="EMA50"></span>50
+          <span class="dot ${ema200dot}" title="EMA200" style="margin-left:4px;"></span>200
+          &nbsp;<span class="${stClass}" style="font-size:11px;">ST:${r.supertrend}</span>
+        </td>
+        <td class="${macdCls}">${r.macd_hist > 0 ? '+' : ''}${fmtNum(r.macd_hist, 2)}</td>
+        <td style="color:var(--muted);font-size:12px;">${r.updated}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── Sort ───────────────────────────────────────────────────────────────────
+  function sortTable(key) {
+    if (sortKey === key) sortDir *= -1;
+    else { sortKey = key; sortDir = -1; }
+    renderTable();
+  }
+
+  // ── Filter ────────────────────────────────────────────────────────────────
+  function filterTable() { renderTable(); }
+
+  function setSektor(btn, sektor) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentSektor = sektor;
+    loadSignals(sektor);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function setStatus(msg) {
+    document.getElementById('status-text').textContent = msg;
+  }
+  function setProgress(pct) {
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+
+  // ── Load All ──────────────────────────────────────────────────────────────
+  async function loadAll() {
+    await Promise.all([loadMacro(), loadRegime()]);
+    await loadSignals(currentSektor);
+  }
+
+  // ── Auto refresh setiap 5 menit ───────────────────────────────────────────
+  setInterval(loadAll, 5 * 60 * 1000);
+
+  // Init
+  loadAll();
+</script>
+</body>
+</html>

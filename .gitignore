@@ -1,6 +1,30 @@
+# Environment
 .env
+.env.local
+
+# Python
 venv/
+.venv/
 __pycache__/
 *.pyc
-signals.db
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Data & Database
+data/
+*.db
+*.sqlite
+
+# Generated files
 *.png
+*.jpg
+*.jpeg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
