@@ -1,9 +1,10 @@
 # 🤖 SignalBot IDX v2.0.6
 
-> Bot Discord untuk analisis teknikal & fundamental saham Bursa Efek Indonesia (BEI/IDX)
+> Bot Discord untuk analisis teknikal & fundamental saham Bursa Efek Indonesia (BEI/IDX) — dilengkapi Web Dashboard real-time.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
 ![discord.py](https://img.shields.io/badge/discord.py-2.3+-5865F2?style=flat&logo=discord&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat&logo=fastapi&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat)
 ![Status](https://img.shields.io/badge/status-active-brightgreen?style=flat)
 
@@ -22,6 +23,21 @@
 | 📰 **News** | RSS global (Reuters, Investing.com) + Indonesia (CNBC ID, Bisnis.com, Kontan) |
 | 📚 **Edukasi** | 30 topik (teknikal, fundamental, makro, corporate action, strategi trading), kamus 30+ istilah |
 | 📝 **Journal** | Log sinyal otomatis + evaluasi akurasi harian |
+| 🌐 **Web Dashboard** | Dashboard real-time 60 saham: harga, signal, score, confluence, RSI, ADX, Supertrend |
+
+---
+
+## 🌐 Web Dashboard
+
+Dashboard web berbasis FastAPI yang berjalan di `http://localhost:8000`, terpisah dari bot Discord.
+
+**Fitur dashboard:**
+- Tabel 60 saham watchlist dengan signal BUY/SELL/NETRAL real-time
+- Score 0–100 & Confluence 0–12 (identik dengan `!signal`)
+- Data makro: IHSG, USD/IDR, Gold, Oil
+- Market Regime: BULL / BEAR / KOREKSI / SIDEWAYS
+- Filter per sektor, sort per kolom, search kode
+- Auto-refresh setiap 5 menit, cache 5 menit
 
 ---
 
@@ -81,8 +97,41 @@ JOURNAL_CHANNEL_ID=123456789
 
 ### 3. Jalankan
 
+**Semua sekaligus (bot + dashboard):**
+
 ```bash
+./run.sh
+# Pilih [1] untuk jalankan keduanya
+# Buka http://localhost:8000 untuk dashboard
+```
+
+**Atau terpisah:**
+
+```bash
+# Terminal 1 — bot Discord
 python bot.py
+
+# Terminal 2 — web dashboard
+uvicorn dashboard.server:app --host 127.0.0.1 --port 8000 --reload
+```
+
+---
+
+## 📁 Struktur Project
+
+```
+signalbot-idx/
+├── bot.py              # Bot Discord (semua logika ~7000+ baris)
+├── run.sh              # Launcher: jalankan bot + dashboard sekaligus
+├── requirements.txt
+├── .env.example
+├── dashboard/
+│   ├── server.py       # FastAPI web dashboard
+│   └── templates/
+│       └── index.html  # UI dashboard
+├── data/
+│   └── signals.db      # Signal journal (SQLite, auto-generated)
+└── venv/               # Virtual environment
 ```
 
 ---
@@ -107,6 +156,7 @@ python bot.py
 
 - **Python 3.10+** — core language
 - **discord.py 2.3+** — Discord bot framework
+- **FastAPI + uvicorn** — web dashboard server
 - **yfinance** — data OHLCV IDX (delay ~15 menit)
 - **pandas / numpy** — kalkulasi indikator
 - **mplfinance / matplotlib** — chart generation
