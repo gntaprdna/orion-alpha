@@ -9553,74 +9553,241 @@ async def status_rotation():
     await bot.change_presence(activity=discord.Activity(
         type=discord.ActivityType.watching, name=random.choice(statuses)))
 
+# ── Help Embed Builders ───────────────────────────────────────────────────────
+
+def _help_home() -> discord.Embed:
+    e = discord.Embed(
+        title="🤖 SignalBot IDX v2.0.6",
+        description=(
+            f"```\n"
+            f"  Bursa Efek Indonesia — Full Edition\n"
+            f"  {len(WATCHLIST_FLAT)} Saham · 10 Sektor · IDX30 / LQ45\n"
+            f"```\n"
+            "Pilih kategori di bawah untuk melihat daftar command.\n"
+        ),
+        color=0x4f98a3)
+    e.add_field(
+        name="📋 Kategori Command",
+        value=(
+            "📟 **Teknikal** — signal, chart, swing, scan, pattern\n"
+            "🔬 **Fundamental** — FA scoring, compare, scan undervalue\n"
+            "🛡 **Risk & Lab** — sizing, backtest, strategy lab, correlasi\n"
+            "📚 **Edukasi** — 30 topik, kamus istilah, weekly lesson\n"
+            "📰 **News & Brief** — market brief, news emiten, IHSG\n"
+            "📦 **Lainnya** — volume, dividen, replay, journal, ping"
+        ),
+        inline=False)
+    e.add_field(
+        name="⏰ Jadwal Otomatis (WIB)",
+        value=(
+            "`07:30` Tip Pagi harian\n"
+            "`08:00` Weekly Lesson (Senin)\n"
+            "`08:30` Weekly Brief (Senin)\n"
+            "`08:45` Morning Brief\n"
+            "`09:15 & 15:45` Auto Signal Scan\n"
+            "`09:00–16:00` Swing Alert tiap 15 menit\n"
+            "`12:15` Midday Brief · `16:15` Closing Brief"
+        ),
+        inline=True)
+    e.add_field(
+        name="🆕 v2.0.6 Highlights",
+        value=(
+            "🎯 Swing Setup Engine 16 named setups\n"
+            "🔔 Alert = identik `!signal` (quality ≥ 60)\n"
+            "📚 30 topik edu: corporate action + strategi\n"
+            "🔬 Strategy Lab: 11 strategi, walk-forward\n"
+            "📰 News: Reuters + CNBC ID + Bisnis + Kontan"
+        ),
+        inline=True)
+    e.set_footer(text="⚠️ Bukan rekomendasi investasi · DYOR · SignalBot IDX v2.0.6")
+    return e
+
+def _help_teknikal() -> discord.Embed:
+    e = discord.Embed(
+        title="📟 Analisis Teknikal",
+        color=0x00bcd4)
+    e.add_field(name="Sinyal & Screener", value=(
+        "`!signal [KODE]` — Full TA · 16 swing setup · SL/TP · Ichimoku\n"
+        "`!scan` / `!scan [sektor]` — Scan BUY terkuat dari watchlist\n"
+        "`!swing [KODE/sektor/idx30/lq45]` — Swing screener 1–4 minggu\n"
+        "`!breakout [KODE/sektor]` — Deteksi breakout resistance/support"
+    ), inline=False)
+    e.add_field(name="Chart & Pattern", value=(
+        "`!chart [KODE] [period]` — Candlestick + indikator (PNG)\n"
+        "`!fullchart [KODE] [period]` — Chart teknikal + pattern gabungan\n"
+        "`!pattern [KODE] [period]` — Double Top/Bottom, Triangle, Flag\n"
+        "`!sr [KODE]` — Support & Resistance levels\n"
+        "`!mtf [KODE]` — Multi-Timeframe Daily / Weekly / 4H"
+    ), inline=False)
+    e.add_field(name="📅 Period yang valid",
+        value="`1mo`  `3mo` *(default)*  `6mo`  `1y`  `ytd`  `3y`  `5y`",
+        inline=False)
+    e.add_field(name="🏭 Sektor untuk !scan / !swing",
+        value="`perbankan` `energi` `industri` `telko` `consumer` `emas` `ebt` `properti` `keuangan` `logistik`",
+        inline=False)
+    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    return e
+
+def _help_fundamental() -> discord.Embed:
+    e = discord.Embed(
+        title="🔬 Analisis Fundamental",
+        color=0x66bb6a)
+    e.add_field(name="Analisis Per Saham", value=(
+        "`!fa [KODE]` — Scoring 0–100: Valuasi + Profitabilitas + Kesehatan + Growth\n"
+        "`!compare [K1] [K2]` — Perbandingan fundamental 2 saham side-by-side\n"
+        "`!dividend [KODE]` — Yield, history dividen, simulasi, cum-date"
+    ), inline=False)
+    e.add_field(name="Scan & Digest", value=(
+        "`!fascan` — Scan undervalue seluruh watchlist (skor FA tinggi)\n"
+        "`!fascan under` — Filter hanya yang undervalued (Graham MoS > 0)\n"
+        "`!fascan [sektor]` — Filter per sektor\n"
+        "`!weeklybrief` — Weekly digest fundamental + top pick Senin"
+    ), inline=False)
+    e.add_field(name="📊 Komponen FA Scoring", value=(
+        "• **Valuasi** (P/E, P/B, PEG) · **Profitabilitas** (ROE, Net Margin, ROA)\n"
+        "• **Kesehatan** (D/E, Current Ratio) · **Growth** (EPS & Revenue CAGR)\n"
+        "• **Graham Number** — Margin of Safety otomatis"
+    ), inline=False)
+    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    return e
+
+def _help_risk() -> discord.Embed:
+    e = discord.Embed(
+        title="🛡 Risk Management & Backtest",
+        color=0xef5350)
+    e.add_field(name="Risk Management", value=(
+        "`!regime` — Kondisi pasar IHSG: Bull / Bear / Sideways\n"
+        "`!sizing [KODE] [modal] [risk%]` — Kalkulasi lot & risiko optimal\n"
+        "`!trail [KODE] [entry]` — Trailing stop ATR-based\n"
+        "`!correlasi` / `!correlasi [sektor]` — Matriks korelasi antar saham"
+    ), inline=False)
+    e.add_field(name="Backtest & Strategy Lab", value=(
+        "`!backtest [KODE] [period]` — Backtest confluence + equity curve\n"
+        "`!btswing [KODE] [period]` — Backtest swing + S/R aware exit\n"
+        "`!lab [KODE] [period]` — Strategy Lab: bandingkan 11 strategi TA\n"
+        "`!labmatrix [strategy] [period]` — Test 1 strategi di 8 saham sekaligus\n"
+        "`!wfbt [KODE] [period]` — Walk-Forward Backtest multi-window\n"
+        "`!replay [KODE] [period]` — Validasi akurasi signal historis"
+    ), inline=False)
+    e.add_field(name="📊 Period Backtest",
+        value="`3mo`  `6mo`  `1y` *(default)*  `2y`  `3y`",
+        inline=False)
+    e.add_field(name="📝 Signal Journal", value=(
+        "`!stats [all|7d|30d|90d|regime]` — Win rate & performance statistik\n"
+        "`!journal [KODE]` — History sinyal per saham"
+    ), inline=False)
+    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    return e
+
+def _help_edukasi() -> discord.Embed:
+    e = discord.Embed(
+        title="📚 Edukasi Pasar Saham",
+        color=0x7c4dff)
+    e.add_field(name="Command Edukasi", value=(
+        "`!edu` — Daftar semua 30 topik\n"
+        "`!edu [topik]` — Materi lengkap per topik\n"
+        "`!kamus [istilah]` — Definisi istilah keuangan (30+ istilah)"
+    ), inline=False)
+    e.add_field(name="📖 Topik Tersedia", value=(
+        "**Teknikal:** `rsi` `macd` `ema` `bollinger` `support_resistance` `candlestick` `volume`\n"
+        "**Fundamental:** `pe` `pb` `roe` `graham` `lapkeu` `dividen`\n"
+        "**Makro:** `inflasi` `suku_bunga` `fed` `nilai_tukar` `komoditas`\n"
+        "**Emiten:** `moat` `manajemen`\n"
+        "**Corporate Action:** `corporate_action` `rights_issue` `waran` `stock_split` `buyback` `ipo`\n"
+        "**Strategi:** `trend_following` `swing_setup` `breakout_trading` `pullback_entry` `risk_management` `position_sizing` `vcp`"
+    ), inline=False)
+    e.add_field(name="⏰ Jadwal Otomatis", value=(
+        "`07:30` — Tip Pagi harian (channel edu)\n"
+        "`08:00 Senin` — Weekly Lesson: topik berputar tiap minggu"
+    ), inline=False)
+    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    return e
+
+def _help_news() -> discord.Embed:
+    e = discord.Embed(
+        title="📰 News & Market Brief",
+        color=0xffa726)
+    e.add_field(name="News", value=(
+        "`!news` — News global + Indonesia terbaru\n"
+        "`!news global` — Reuters, Investing.com\n"
+        "`!news id` — CNBC Indonesia, Bisnis.com, Kontan\n"
+        "`!news [KODE]` — News spesifik per emiten"
+    ), inline=False)
+    e.add_field(name="Market Brief", value=(
+        "`!brief` — Market Brief manual (IHSG + top pick)\n"
+        "`!ihsg` — Data IHSG terkini + chart\n"
+        "`!watchlist` — Daftar semua saham per sektor\n"
+        "`!ping` — Cek latensi & status bot"
+    ), inline=False)
+    e.add_field(name="⏰ Brief Otomatis (WIB)", value=(
+        "`08:30 Senin` — Weekly Fundamental Brief\n"
+        "`08:45` — Morning Brief: IHSG, makro, top pick\n"
+        "`12:15` — Midday Brief: update tengah hari\n"
+        "`16:15` — Closing Brief: rangkuman penutupan"
+    ), inline=False)
+    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    return e
+
+def _help_lainnya() -> discord.Embed:
+    e = discord.Embed(
+        title="📦 Volume, Dividen & Lainnya",
+        color=0x26a69a)
+    e.add_field(name="Volume & Dividen", value=(
+        "`!volume` — Scan volume spike seluruh watchlist\n"
+        "`!volume [sektor/idx30/lq45]` — Filter per grup\n"
+        "`!volume [KODE]` — Detail volume + money flow (OBV/CMF/MFI)\n"
+        "`!dividend [KODE]` — Yield, history, cum-date, simulasi investasi"
+    ), inline=False)
+    e.add_field(name="Signal Journal", value=(
+        "`!stats` / `!stats [7d|30d|90d|regime]` — Statistik win rate\n"
+        "`!journal [KODE]` — History sinyal per saham"
+    ), inline=False)
+    e.add_field(name="Utilitas", value=(
+        "`!watchlist` — Daftar 70+ saham per sektor\n"
+        "`!ihsg` — Data IHSG + chart 6 bulan\n"
+        "`!ping` — Cek latensi & uptime bot\n"
+        "`!price [KODE]` — Harga cepat tanpa analisis"
+    ), inline=False)
+    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    return e
+
+# ── HelpView ──────────────────────────────────────────────────────────────────
+
+class HelpView(ui.View):
+    def __init__(self):
+        super().__init__(timeout=120)
+
+    @ui.button(label="📟 Teknikal", style=discord.ButtonStyle.primary, row=0)
+    async def btn_teknikal(self, interaction: discord.Interaction, button: ui.Button):
+        await interaction.response.edit_message(embed=_help_teknikal(), view=self)
+
+    @ui.button(label="🔬 Fundamental", style=discord.ButtonStyle.success, row=0)
+    async def btn_fundamental(self, interaction: discord.Interaction, button: ui.Button):
+        await interaction.response.edit_message(embed=_help_fundamental(), view=self)
+
+    @ui.button(label="🛡 Risk & Lab", style=discord.ButtonStyle.danger, row=0)
+    async def btn_risk(self, interaction: discord.Interaction, button: ui.Button):
+        await interaction.response.edit_message(embed=_help_risk(), view=self)
+
+    @ui.button(label="📚 Edukasi", style=discord.ButtonStyle.secondary, row=1)
+    async def btn_edukasi(self, interaction: discord.Interaction, button: ui.Button):
+        await interaction.response.edit_message(embed=_help_edukasi(), view=self)
+
+    @ui.button(label="📰 News & Brief", style=discord.ButtonStyle.secondary, row=1)
+    async def btn_news(self, interaction: discord.Interaction, button: ui.Button):
+        await interaction.response.edit_message(embed=_help_news(), view=self)
+
+    @ui.button(label="📦 Lainnya", style=discord.ButtonStyle.secondary, row=1)
+    async def btn_lainnya(self, interaction: discord.Interaction, button: ui.Button):
+        await interaction.response.edit_message(embed=_help_lainnya(), view=self)
+
+    @ui.button(label="🏠 Home", style=discord.ButtonStyle.primary, row=1)
+    async def btn_home(self, interaction: discord.Interaction, button: ui.Button):
+        await interaction.response.edit_message(embed=_help_home(), view=self)
+
 @bot.command(name="help")
 async def help_cmd(ctx):
-    e=discord.Embed(title="🤖 SignalBot IDX v2.0.6 — Full Edition",
-        description=f"**{len(WATCHLIST_FLAT)} saham** | LQ45/IDX30/IDX80 | TA + Fundamental + News + Edukasi",
-        color=0x4f98a3)
-    e.add_field(name="📟 Analisis Teknikal", value=(
-        "`!signal [KODE]` → Full TA + Confluence + Ichimoku + StochRSI + Trailing Stop\n"
-        "`!chart [KODE] [period]` → Candlestick Chart (PNG)\n"
-        "`!sr [KODE]` → Support & Resistance\n"
-        "`!mtf [KODE]` → Multi-Timeframe (Daily/Weekly/4H)\n"
-        "`!scan` / `!scan [sektor]` → Scan saham\n"
-        "`!breakout` / `!breakout [sektor/KODE]` → Scan breakout & near-level\n"
-        "`!swing` / `!swing [idx30/lq45/sektor/KODE]` → Swing screener 1w–1m\n"
-        "`!pattern [KODE] [period]` → Chart pattern (Double Top/Bottom, Triangle)\n"
-        "`!fullchart [KODE] [period]` → Chart teknikal + pattern gabungan"), inline=False)
-    e.add_field(name="🛡 Risk Management", value=(
-        "`!regime` → Deteksi kondisi pasar IHSG (Bull/Bear/Sideways)\n"
-        "`!sizing [KODE] [modal] [risk%]` → Hitung ukuran posisi optimal\n"
-        "`!trail [KODE] [entry]` → Trailing stop ATR-based\n"
-        "`!correlasi` / `!correlasi [sektor]` → Matriks korelasi saham\n"
-        "`!backtest [KODE] [period]` → Backtest full confluence + equity curve (3mo/6mo/1y/2y/3y)\n"
-        "`!btswing [KODE] [period]` → Backtest strategi swing + S/R aware exit\n"
-        "`!lab [KODE] [period]` → 🔬 Strategy Lab: backtest & bandingkan 7 strategi TA\n"
-        "`!labmatrix [strategy] [period]` → 📊 Test 1 strategi di 8 saham sekaligus\n"
-        "`!wfbt [KODE] [period]` → 🔄 Walk-Forward Backtest: train+test multi-window (1y/2y/3y)\n"
-        "🔔 Auto Alert breakout setiap 15 menit jam bursa → ALERT_CHANNEL"), inline=False)
-    e.add_field(name="🔬 Analisis Fundamental", value=(
-        "`!fa [KODE]` → Analisa fundamental lengkap + Buttons\n"
-        "`!compare [K1] [K2]` → Perbandingan 2 saham\n"
-        "`!fascan` → Scan undervalue seluruh watchlist\n"
-        "`!fascan under` → Hanya undervalued\n"
-        "`!fascan [sektor]` → Filter per sektor\n"
-        "`!weeklybrief` → Weekly fundamental digest"), inline=False)
-    e.add_field(name="📚 Edukasi (Channel Edu)", value=(
-        "`!edu` → Daftar semua topik (30 topik)\n"
-        "`!edu [topik]` → Materi lengkap (rsi, macd, pe, inflasi, vcp, ipo, waran, trend...)\n"
-        "`!kamus [istilah]` → Definisi istilah keuangan\n"
-        "📅 Auto: tip harian 07:30 | lesson Senin 08:00"), inline=False)
-    e.add_field(name="📦 Volume & Dividen", value=(
-        "`!volume` / `!volume [sektor/idx30/lq45]` → Scan volume spike\n"
-        "`!volume [KODE]` → Detail volume + money flow\n"
-        "`!dividend [KODE]` → Info dividen + yield + history + simulasi"), inline=False)
-    e.add_field(name="🔁 Signal Replay", value=(
-        "`!replay [KODE]` → Validasi akurasi signal historis\n"
-        "`!replay [KODE] [1mo/3mo/6mo]` → Pilih period"), inline=False)
-    e.add_field(name="📰 News & Brief", value=(
-        "`!brief` → Market Brief manual\n"
-        "`!news` → News global + Indonesia\n"
-        "`!news global` / `!news id` → Filter sumber\n"
-        "`!news [KODE]` → News per emiten\n"
-        "`!ihsg` → Info IHSG\n"
-        "`!watchlist` → Daftar 60 saham\n"
-        "`!ping` → Cek latensi bot"), inline=False)
-    e.add_field(name="📈 Period Chart",
-        value="`1mo` `3mo` (default) `6mo` `1y` `ytd` `3y` `5y`", inline=True)
-    e.add_field(name="🏭 Sektor !scan",
-        value="`perbankan` `energi` `industri` `telko` `consumer` `emas` `ebt` `properti`", inline=True)
-    e.add_field(name="🆕 Fitur v2.0.6", value=(
-        "🔬 Analisis Fundamental lengkap (FA, Compare, FA Scan)\n"
-        "📰 News otomatis: Global (Reuters) + Indonesia (CNBC/Bisnis/Kontan)\n"
-        "📚 Channel Edukasi: tip harian, weekly lesson, quiz interaktif\n"
-        "🗓 Weekly Fundamental Brief setiap Senin 08:30 WIB\n"
-        "🔘 FAView Buttons: [Chart] [Signal TA] [News] [FA Sektor]"), inline=False)
-    e.add_field(name="📝 Signal Journal", value=(
-        "`!stats [all|7d|30d|90d|regime]` → Win rate & performance\n"
-        "`!journal [KODE]` → History sinyal per saham"), inline=False)
-    e.set_footer(text="⚠️ Bukan rekomendasi investasi. DYOR! | SignalBot IDX v2.0.6")
-    await ctx.send(embed=e)
+    await ctx.send(embed=_help_home(), view=HelpView())
 
 @bot.command(name="signal")
 async def signal_cmd(ctx, code: str = "BBCA"):
