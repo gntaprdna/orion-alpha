@@ -3149,6 +3149,12 @@ def get_market_regime():
         df = _flatten_yf(df)
         close = df["Close"].squeeze()
         price   = _safe_float(close.iloc[-1])
+        # Supplement harga terbaru dari get_price() — yf.download sering return
+        # close hari sebelumnya. get_price() pakai Ticker.history() yang lebih akurat.
+        _gp = get_price("IHSG")
+        if _gp and _gp["price"] and not np.isnan(_gp["price"]):
+            if np.isnan(price) or price == 0 or abs(_gp["price"] - price) > 1:
+                price = _gp["price"]
         ema200  = _safe_float(close.ewm(span=200, adjust=False).mean().iloc[-1])
         ema50   = _safe_float(close.ewm(span=50,  adjust=False).mean().iloc[-1])
         adx_s, _, pdi_s, ndi_s = calc_adx(df)
