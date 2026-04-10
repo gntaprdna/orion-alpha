@@ -20,7 +20,7 @@
 | 🔬 **Strategy Lab** | Backtest & bandingkan 11 strategi TA dengan biaya IDX realistis |
 | 🔔 **Alert Otomatis** | Breakout resistance/support setiap 15 menit jam bursa |
 | 📰 **News** | RSS global (Reuters, Investing.com) + Indonesia (CNBC ID, Bisnis.com, Kontan) |
-| 📚 **Edukasi** | 18 topik, kamus 30+ istilah, quiz harian interaktif |
+| 📚 **Edukasi** | 30 topik (teknikal, fundamental, makro, corporate action, strategi trading), kamus 30+ istilah |
 | 📝 **Journal** | Log sinyal otomatis + evaluasi akurasi harian |
 
 ---
@@ -43,8 +43,7 @@
 !regime                  → Kondisi pasar IHSG saat ini
 !sizing [KODE] [modal]   → Kalkulasi position sizing
 !news [KODE/global/id]   → Berita pasar & emiten
-!edu [topik]             → Materi edukasi 18 topik
-!quiz                    → Mini quiz interaktif
+!edu [topik]             → Materi edukasi 30 topik (rsi, vcp, ipo, waran, trend...)
 !replay [KODE]           → Validasi akurasi sinyal historis
 !help                    → Daftar lengkap command
 ```
@@ -99,7 +98,6 @@ python bot.py
 | 09:15 & 15:45 | Auto Signal Scan (top 5 BUY) |
 | 09:00–16:00 | Breakout Alert setiap 15 menit |
 | 12:15 | Midday Brief |
-| 13:00 | Quiz Siang |
 | 16:15 | Closing Brief |
 | 16:30 | Evaluasi Journal |
 

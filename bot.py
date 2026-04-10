@@ -38,9 +38,9 @@ EDUKASI (EDU_CHANNEL)
   - 07:30 harian → Tip Pagi (rotasi: Makro/Fundamental/Teknikal/Mikro/Mindset)
   - Senin 08:00  → Weekly Lesson (topik berputar tiap minggu)
   - 13:00 harian → Quiz Siang interaktif
-  - !edu [topik]     → Materi lengkap (18 topik)
+  - !edu [topik]     → Materi lengkap (30 topik: teknikal, fundamental, makro, corporate action, strategi)
   - !kamus [istilah] → Definisi 30+ istilah keuangan
-  - !quiz            → Mini quiz pilihan ganda interaktif (10 soal)
+  - !edu [topik]     → Materi edukasi 30 topik (teknikal, fundamental, strategi, corporate action)
 
 VOLUME & DIVIDEN
   - !volume [KODE/sektor/idx30/lq45] → Scan volume spike >2x (akumulasi/distribusi)
@@ -95,27 +95,31 @@ EIDO_OVERNIGHT_THRESHOLD = 0.015  # ±1.5%
 
 # ── Watchlist 60 Saham ────────────────────────────────────────────────────────
 WATCHLIST = {
-    "Perbankan":         ["BBCA","BBRI","BMRI","BBNI","BBTN"],
-    "Energi & Tambang":  ["ADRO","AADI","BUMI","PTBA","MEDC","ITMG","INCO","RAJA","PGEO","PTRO"],
+    "Perbankan":         ["BBCA","BBRI","BMRI","BBNI","BBTN","BRIS"],
+    "Energi & Tambang":  ["ADRO","AADI","BUMI","PTBA","MEDC","ITMG","INCO","RAJA","PGEO","PTRO",
+                          "BIPI","DEWA","ENRG","HRUM","CUAN"],
     "Industri":          ["ASII","UNTR","SMSM","SMGR","INTP"],
     "Telko & Teknologi": ["TLKM","EXCL","GOTO","EMTK","MTEL"],
-    "Consumer & Ritel":  ["ICBP","INDF","AMRT","UNVR","MAPI","ACES","SIDO","KLBF"],
-    "Emas & Mineral":    ["ARCI","EMAS","BRMS","ANTM","HRTA"],
-    "EBT & Renewables":  ["BREN","TPIA","CUAN","PGAS","PGEO"],
-    "Properti":          ["BSDE","PWON","PANI","SMRA"],
-    "Keuangan":          ["BBTN","PNLF","ADMF"],
-    "Logistik":          ["RAJA","LEAD"],
+    "Consumer & Ritel":  ["ICBP","INDF","AMRT","UNVR","MAPI","ACES","SIDO","KLBF","MINA","TAPG"],
+    "Emas & Mineral":    ["ARCI","EMAS","BRMS","ANTM","HRTA","MBMA","NCKL","PSAB"],
+    "EBT & Renewables":  ["BREN","TPIA","PGAS","PGEO"],
+    "Properti":          ["BSDE","PWON","PANI","SMRA","BUVA"],
+    "Keuangan":          ["BBTN","PNLF","ADMF","PADI"],
+    "Logistik":          ["RAJA","LEAD","BULL"],
 }
 WATCHLIST_FLAT = list(dict.fromkeys(c for codes in WATCHLIST.values() for c in codes))
 SEKTOR_MAP = {
-    "perbankan": ["BBCA","BBRI","BMRI","BBNI","BBTN"],
-    "energi":    ["ADRO","AADI","BUMI","PTBA","MEDC","ITMG","INCO","RAJA","PGEO","PTRO"],
+    "perbankan": ["BBCA","BBRI","BMRI","BBNI","BBTN","BRIS"],
+    "energi":    ["ADRO","AADI","BUMI","PTBA","MEDC","ITMG","INCO","RAJA","PGEO","PTRO",
+                  "BIPI","DEWA","ENRG","HRUM","CUAN"],
     "industri":  ["ASII","UNTR","SMSM","SMGR","INTP"],
     "telko":     ["TLKM","EXCL","GOTO","EMTK","MTEL"],
-    "consumer":  ["ICBP","INDF","AMRT","UNVR","MAPI","ACES","SIDO","KLBF"],
-    "emas":      ["ARCI","EMAS","BRMS","ANTM","HRTA"],
-    "ebt":       ["BREN","TPIA","CUAN","PGAS","PGEO"],
-    "properti":  ["BSDE","PWON","PANI","SMRA"],
+    "consumer":  ["ICBP","INDF","AMRT","UNVR","MAPI","ACES","SIDO","KLBF","MINA","TAPG"],
+    "emas":      ["ARCI","EMAS","BRMS","ANTM","HRTA","MBMA","NCKL","PSAB"],
+    "ebt":       ["BREN","TPIA","PGAS","PGEO"],
+    "properti":  ["BSDE","PWON","PANI","SMRA","BUVA"],
+    "keuangan":  ["BBTN","PNLF","ADMF","PADI"],
+    "logistik":  ["RAJA","LEAD","BULL"],
 }
 
 # ── IDX30 & LQ45 ─────────────────────────────────────────────────────────────
@@ -479,6 +483,229 @@ EDU_TOPICS = {
         "contoh": "Manajemen BBCA konsisten 20+ tahun: ROE tinggi, NIM terjaga, ekspansi terukur = kualitas premium",
         "terkait": ["roe", "lapkeu", "moat"],
     },
+    # ── CORPORATE ACTION ──────────────────────────────────────────────────────
+    "corporate_action": {
+        "emoji": "🏢", "color": 0x5c6bc0, "kategori": "Corporate Action IDX",
+        "judul": "Corporate Action — Aksi Korporasi Emiten",
+        "deskripsi": "Corporate action adalah tindakan resmi perusahaan yang berdampak langsung pada harga saham dan hak pemegang saham. Memahami ini wajib sebelum investasi.",
+        "poin": [
+            "**Dividen** → Pembagian laba ke pemegang saham (cash atau saham)",
+            "**Rights Issue (HMETD)** → Penerbitan saham baru, pemegang saham lama punya hak beli duluan",
+            "**Stock Split** → Pemecahan saham (misal 1:5), harga turun tapi jumlah saham naik",
+            "**Reverse Split** → Penggabungan saham, harga naik tapi jumlah saham berkurang",
+            "**Buyback** → Perusahaan beli kembali sahamnya sendiri di pasar",
+            "**Bonus Share** → Saham gratis dari kapitalisasi laba ditahan, bukan dilusi",
+            "**Merger & Akuisisi** → Penggabungan atau pengambilalihan perusahaan",
+            "**Delisting** → Saham dihapus dari bursa — risiko terbesar pemegang saham",
+        ],
+        "contoh": "BBRI rights issue 2021: harga HMETD lebih murah dari pasar → pemegang lama untung jika ikut",
+        "terkait": ["rights_issue", "buyback", "stock_split", "waran", "dividen"],
+    },
+    "rights_issue": {
+        "emoji": "📋", "color": 0x26a69a, "kategori": "Corporate Action IDX",
+        "judul": "Rights Issue & HMETD",
+        "deskripsi": "Rights Issue adalah penerbitan saham baru yang ditawarkan terlebih dahulu kepada pemegang saham lama (HMETD — Hak Memesan Efek Terlebih Dahulu). Tujuannya untuk menghimpun dana segar.",
+        "poin": [
+            "**HMETD** → Hak yang diberikan ke pemegang saham lama untuk beli saham baru",
+            "**Rasio Rights** → Misal 1:3 artinya tiap 1 saham lama dapat hak beli 3 saham baru",
+            "**Harga Pelaksanaan** → Biasanya di bawah harga pasar (diskon 10–30%)",
+            "**TERP** → Theoretical Ex-Rights Price = estimasi harga setelah rights issue",
+            "**TERP = (harga × jumlah lama + harga rights × jumlah baru) ÷ total saham baru**",
+            "**Ikut rights** → Hindari dilusi, bisa untung jika harga exercise jauh di bawah pasar",
+            "**Tidak ikut** → Saham terdiluisi, persentase kepemilikan turun",
+            "**HMETD bisa diperdagangkan** → Jika tidak mau ikut, jual hak di pasar",
+        ],
+        "contoh": "Rights Issue BREN: harga exercise Rp 1.000, harga pasar Rp 4.500 → HMETD sangat berharga, wajib ikut",
+        "terkait": ["corporate_action", "stock_split", "waran", "dividen"],
+    },
+    "waran": {
+        "emoji": "🎫", "color": 0xf06292, "kategori": "Corporate Action IDX",
+        "judul": "Waran — Warrant IDX",
+        "deskripsi": "Waran adalah efek yang memberi pemegang hak (bukan kewajiban) untuk membeli saham induk pada harga tertentu (exercise price) dalam periode tertentu. Biasanya diterbitkan gratis bersamaan rights issue.",
+        "poin": [
+            "**Exercise Price** → Harga yang dibayar saat waran dieksekusi jadi saham",
+            "**Periode Waran** → Waran punya tanggal kadaluarsa, setelah itu tidak bernilai",
+            "**Premium Waran** → Selisih harga waran + exercise price vs harga saham induk",
+            "**Leverage tinggi** → Waran bisa naik 2–5x lebih cepat dari saham induknya",
+            "**Risiko tinggi** → Bisa hangus 100% jika harga saham di bawah exercise price saat expire",
+            "**Harga waran = (Harga Saham - Exercise Price) × Rasio + Time Value**",
+            "**Rasio Waran** → Misal 1:1 artinya 1 waran = 1 saham baru saat exercise",
+            "**Cek volume waran** → Waran yang tidak likuid sangat berbahaya",
+        ],
+        "contoh": "Waran BREN-W: exercise price Rp 1.000, saham induk Rp 4.500 → nilai intrinsik Rp 3.500/waran = sangat menarik",
+        "terkait": ["rights_issue", "corporate_action", "stock_split"],
+    },
+    "stock_split": {
+        "emoji": "✂️", "color": 0x00bcd4, "kategori": "Corporate Action IDX",
+        "judul": "Stock Split & Reverse Split",
+        "deskripsi": "Stock Split adalah pemecahan nilai saham menjadi lebih kecil sehingga harga per lembar turun dan jumlah saham beredar bertambah. Tidak mengubah nilai total investasi.",
+        "poin": [
+            "**Stock Split** → Harga turun, jumlah saham naik. Misal split 1:5: harga Rp 5.000 → Rp 1.000",
+            "**Tujuan split** → Meningkatkan likuiditas, harga jadi terjangkau retail",
+            "**Nilai investasi tidak berubah** → 1 lembar Rp 5.000 = 5 lembar Rp 1.000",
+            "**Reverse Split** → Penggabungan saham. Misal 10:1: 10 lembar Rp 100 → 1 lembar Rp 1.000",
+            "**Tujuan reverse split** → Menaikkan harga agar tidak terkesan 'gorengan' atau memenuhi syarat BEI",
+            "**Dampak psikologis** → Split sering diikuti kenaikan harga (lebih banyak pembeli retail)",
+            "**Perhatikan fraksi harga BEI** → Harga < Rp 200 masuk fraksi Rp 1, spread ketat",
+        ],
+        "contoh": "BBCA split 1:5 (2021): harga Rp 35.000 → Rp 7.000. Volume harian meningkat 3–4x setelah split",
+        "terkait": ["corporate_action", "waran", "rights_issue"],
+    },
+    "buyback": {
+        "emoji": "🔄", "color": 0x66bb6a, "kategori": "Corporate Action IDX",
+        "judul": "Buyback — Pembelian Kembali Saham",
+        "deskripsi": "Buyback adalah tindakan perusahaan membeli kembali sahamnya sendiri dari pasar. Saham yang dibeli kembali disebut treasury stock dan tidak punya hak voting maupun dividen.",
+        "poin": [
+            "**Mengapa bullish?** → Mengurangi saham beredar → EPS naik → harga saham terdorong",
+            "**Sinyal kepercayaan** → Manajemen merasa sahamnya undervalued sehingga beli sendiri",
+            "**Batasan OJK** → Buyback maks 10% modal disetor, tidak boleh ganggu likuiditas",
+            "**Window buyback** → Biasanya saat pasar turun signifikan (buyback oportunistik)",
+            "**Buyback vs dividen** → Buyback lebih efisien pajak, dividen lebih pasti untuk investor",
+            "**Treasury stock** → Saham hasil buyback bisa dijual kembali (treasury sale) → hati-hati dilusi",
+            "**Cek SIER** → Announcement buyback wajib diumumkan ke BEI",
+        ],
+        "contoh": "BBCA buyback saat IHSG crash 2020 → manajemen beli saat murah → confidence booster → saham recovery lebih cepat",
+        "terkait": ["corporate_action", "dividen", "lapkeu"],
+    },
+    "ipo": {
+        "emoji": "🚀", "color": 0xffa726, "kategori": "Corporate Action IDX",
+        "judul": "IPO — Initial Public Offering",
+        "deskripsi": "IPO adalah proses pertama kali perusahaan menjual sahamnya ke publik di bursa efek. Di Indonesia, proses IPO diawasi OJK dan dilaksanakan melalui BEI.",
+        "poin": [
+            "**Book Building** → Proses penawaran awal untuk menentukan harga IPO",
+            "**Harga IPO** → Ditetapkan berdasarkan valuasi dan permintaan investor institusi",
+            "**Allotment** → Jika oversubscribed, saham dibagi proporsional. Sisa dana dikembalikan",
+            "**Refund** → Dana yang tidak teralokasi dikembalikan dalam 2–5 hari kerja",
+            "**Lock-up Period** → Pemegang saham lama (founder/PE) dilarang jual selama 6–12 bulan",
+            "**IPO pop** → Kenaikan harga di hari pertama perdagangan (bisa +50% hingga +ARA)",
+            "**Risiko IPO** → Harga bisa turun di bawah harga IPO jika valuasi terlalu tinggi",
+            "**Cara apply** → Via aplikasi sekuritas: e-IPO, RHB Tradesmart, Stockbit, dll",
+            "**Prospektus** → Wajib dibaca sebelum invest — berisi lapkeu, bisnis, risiko",
+        ],
+        "contoh": "IPO GOTO 2022: oversubscribed besar, harga Rp 338. Setelah lock-up berakhir, harga turun signifikan — risiko post-lock-up nyata",
+        "terkait": ["corporate_action", "pe", "lapkeu", "waran"],
+    },
+    # ── STRATEGI TRADING ──────────────────────────────────────────────────────
+    "trend_following": {
+        "emoji": "📈", "color": 0x4caf50, "kategori": "Strategi Trading",
+        "judul": "Trend Following — Ikuti Tren, Bukan Prediksi",
+        "deskripsi": "Trend following adalah strategi yang mengikuti arah tren yang sudah terbentuk, bukan menebak pembalikan. Prinsipnya: 'The trend is your friend until it ends.'",
+        "poin": [
+            "**Aturan #1** → Jangan melawan tren. Beli hanya saat tren naik terkonfirmasi",
+            "**Konfirmasi tren** → Harga di atas EMA 20/50/200, Supertrend bullish, ADX > 25",
+            "**Entry** → Masuk saat breakout atau pullback ke support tren (EMA/Supertrend)",
+            "**Cut loss disiplin** → Satu-satunya keharusan: potong rugi saat tren patah",
+            "**Let profit run** → Jangan exit terlalu cepat. Pindahkan SL trailing mengikuti harga",
+            "**Position sizing** → Risiko per trade max 1–2% modal agar bisa survive drawdown",
+            "**Trend bisa panjang** → Saham komoditas sering tren 6–18 bulan. Sabar adalah edge",
+            "**Tidak perlu 100% benar** → WR 40% tapi RRR 1:3 tetap profitable jangka panjang",
+        ],
+        "contoh": "ADRO uptrend 2021–2022: beli saat breakout Rp 1.500 dengan SL di Rp 1.350 → tren berlanjut ke Rp 3.800 tanpa cut sebelumnya",
+        "terkait": ["swing_setup", "breakout_trading", "pullback_entry", "risk_management"],
+    },
+    "swing_setup": {
+        "emoji": "🎯", "color": 0x7c4dff, "kategori": "Strategi Trading",
+        "judul": "16 Swing Setup — Screener Bot",
+        "deskripsi": "Bot ini menggunakan 16 swing setup yang telah terbukti di pasar IDX. Setiap setup memiliki kriteria spesifik, quality score (0–100), dan kalkulasi SL/TP otomatis.",
+        "poin": [
+            "**VCP (Volatility Contraction Pattern)** → Volume turun + range menyempit → breakout energetik",
+            "**Donchian Breakout (Turtle)** → Close > 20-hari high + volume ≥1.2x — strategi trend following klasik",
+            "**Pullback in Uptrend** → EMA stack 20>50>100, harga tarik ke EMA20, RSI 38–62",
+            "**Breakout + Volume** → Close > 20-bar high setelah BB squeeze + volume surge ≥1.5x",
+            "**Flat Base** → Konsolidasi ketat ≤3% selama 5–15 bar, breakout dari pola",
+            "**Cup & Handle** → Pola cup 6–65 bar diikuti handle koreksi kecil < 15%",
+            "**Bull Flag** → Konsolidasi counter-tren setelah kenaikan kuat (tiang bendera)",
+            "**Weakness Recovery** → Koreksi ≥5%, lalu fresh golden cross EMA20×EMA50",
+            "**Quality Score** → 0–100 gabungan: tren, momentum, volume, volatilitas",
+            "**SL/TP otomatis** → SL berbasis ATR, TP berbasis RRR 1:2 atau 1:3",
+        ],
+        "contoh": "!swing ADRO → lihat setup aktif, quality score, dan level SL/TP yang disarankan bot",
+        "terkait": ["trend_following", "breakout_trading", "pullback_entry", "vcp"],
+    },
+    "breakout_trading": {
+        "emoji": "💥", "color": 0xff5722, "kategori": "Strategi Trading",
+        "judul": "Breakout Trading — Entry Saat Momentum Tertinggi",
+        "deskripsi": "Breakout trading adalah strategi masuk posisi saat harga menembus level resistance kunci disertai volume tinggi. Ini adalah setup dengan win rate rendah tapi profit potensial besar.",
+        "poin": [
+            "**Breakout valid** → Close di atas resistance + volume ≥1.5x rata-rata 20 hari",
+            "**False breakout** → Harga tembus lalu balik — jebakan! Selalu tunggu close candle",
+            "**Konfirmasi volume** → Tanpa volume, breakout sangat rawan false signal",
+            "**Level kunci** → Resistance multi-bulan / all-time high lebih kuat dari resistance minor",
+            "**BB Squeeze + Breakout** → Volatilitas rendah → meledak ke atas = setup terbaik",
+            "**Retest breakout** → Setelah breakout, resistance lama jadi support → entry lebih aman",
+            "**Stop loss** → Di bawah level breakout (atau low candle breakout)",
+            "**IDX spesifik** → Waspada pump-and-dump di saham kecil, fokus saham LQ45/IDX30",
+        ],
+        "contoh": "ADRO breakout Rp 2.500 (resistance 3 bulan) + volume 2.5x rata-rata → SL Rp 2.350, TP Rp 3.000",
+        "terkait": ["trend_following", "swing_setup", "support_resistance", "volume"],
+    },
+    "pullback_entry": {
+        "emoji": "🔵", "color": 0x2196f3, "kategori": "Strategi Trading",
+        "judul": "Pullback Entry — Beli di Harga Lebih Baik",
+        "deskripsi": "Pullback entry adalah teknik masuk posisi setelah tren terbentuk dan harga menarik diri sementara ke level support (EMA/Fibonacci). Memberikan risk lebih kecil dibanding buy breakout.",
+        "poin": [
+            "**Syarat utama** → Tren naik terkonfirmasi: harga di atas EMA 20, 50, 200",
+            "**EMA stack** → EMA 20 > EMA 50 > EMA 100 = tren bullish berlapis",
+            "**Zona pullback ideal** → Harga retest EMA 20 atau EMA 50 dengan RSI 40–55",
+            "**Volume pullback** → Volume saat turun lebih rendah dari volume saat naik = sehat",
+            "**Fibonacci entry** → Pullback 38.2% atau 50% dari swing naik terakhir",
+            "**Konfirmasi reversal** → Hammer / bullish engulfing di zona pullback = sinyal entry",
+            "**SL** → Di bawah EMA 50 atau low pullback terbaru",
+            "**Risiko** → Jika EMA 50 tembus dan ditutup di bawahnya → tren mungkin berakhir",
+        ],
+        "contoh": "BBCA uptrend, harga pullback ke EMA 20 (RSI 48) + hammer candle → entry dengan SL di bawah EMA 50",
+        "terkait": ["trend_following", "ema", "support_resistance", "risk_management"],
+    },
+    "risk_management": {
+        "emoji": "🛡", "color": 0xef5350, "kategori": "Strategi Trading",
+        "judul": "Risk Management — Kunci Bertahan di Pasar",
+        "deskripsi": "Risk management adalah fondasi trading yang profitable. Trader terbaik bukan yang paling sering benar, tapi yang paling pintar mengelola kerugian. Tanpa ini, semua strategi akan gagal.",
+        "poin": [
+            "**Risk per trade** → Maksimal 1–2% dari total modal per posisi",
+            "**RRR (Risk Reward Ratio)** → Minimal 1:2. Risiko Rp 500 → harus potensi profit Rp 1.000",
+            "**Stop Loss wajib** → Tentukan SL sebelum entry, bukan setelahnya",
+            "**Trailing Stop** → Geser SL mengikuti harga naik untuk kunci profit",
+            "**Max drawdown** → Jika portofolio turun 20%, evaluasi ulang strategi",
+            "**Diversifikasi** → Jangan taruh semua di 1 saham. Maks 20–25% per posisi",
+            "**Cut loss = sayang modal** → Bukan kalah, tapi melindungi sisa modal untuk peluang berikutnya",
+            "**Position sizing** → Ukuran posisi = (Modal × % Risk) ÷ Jarak SL per lembar",
+        ],
+        "contoh": "Modal Rp 10jt, risk 2% = Rp 200rb per trade. SL jarak Rp 100/lembar → beli maks 2.000 lembar",
+        "terkait": ["position_sizing", "trend_following", "swing_setup"],
+    },
+    "position_sizing": {
+        "emoji": "⚖️", "color": 0x9c27b0, "kategori": "Strategi Trading",
+        "judul": "Position Sizing — Berapa Banyak yang Harus Dibeli?",
+        "deskripsi": "Position sizing menentukan berapa lembar saham yang dibeli berdasarkan modal, toleransi risiko, dan jarak stop loss. Ini adalah satu-satunya variabel yang 100% bisa dikontrol trader.",
+        "poin": [
+            "**Formula dasar** → Lot = (Modal × % Risiko) ÷ (Harga Entry - Harga SL) ÷ 100",
+            "**% Risiko** → Konservatif: 1%, Moderat: 2%, Agresif: maks 3%",
+            "**ATR-based SL** → SL = Entry - (1.5 × ATR). Lebih objektif dari SL arbitrary",
+            "**Jangan samakan semua posisi** → Saham volatile = ukuran lebih kecil",
+            "**Maks posisi** → Usahakan tidak lebih dari 5–7 posisi aktif sekaligus",
+            "**Full position vs scale in** → Scale in: beli bertahap saat tren menguat",
+            "**Gunakan !sizing** → Bot menghitung lot dan risiko otomatis: `!sizing BBCA 10000000`",
+        ],
+        "contoh": "Modal Rp 50jt, risk 1.5% = Rp 750rb. Entry ADRO Rp 2.500, SL Rp 2.350 → jarak Rp 150 → maks 5.000 lembar (50 lot)",
+        "terkait": ["risk_management", "trend_following", "atr"],
+    },
+    "vcp": {
+        "emoji": "📐", "color": 0xff9800, "kategori": "Strategi Trading",
+        "judul": "VCP — Volatility Contraction Pattern",
+        "deskripsi": "VCP adalah pola swing favorit Mark Minervini. Terjadi saat saham dalam uptrend mengalami serangkaian koreksi dengan magnitude dan volume yang semakin menyusut — tanda akumulasi institusi.",
+        "poin": [
+            "**Struktur VCP** → 3–4 pivot: setiap koreksi lebih kecil dari sebelumnya (mis: -15%, -8%, -4%)",
+            "**Volume kontraksi** → Volume saat turun makin kecil = distribusi berkurang, supply habis",
+            "**Pivot terakhir** → Koreksi terkecil dan terpendek = supply hampir habis",
+            "**Breakout VCP** → Harga tembus resistance pivot terakhir + volume surge = sinyal entry",
+            "**Dikenal juga sebagai** → Flat Base, Tight Area, Handle dari Cup & Handle",
+            "**Timeframe** → Paling efektif di daily/weekly chart untuk swing trade",
+            "**Screening** → Cari saham yang 'diam' volume kecil setelah naik = kandidat VCP",
+            "**Stop loss** → Di bawah low pivot terakhir (area tightest)",
+        ],
+        "contoh": "ITMG setelah naik ke Rp 30.000: koreksi -12%, -6%, -3% dengan volume turun → breakout dari pivot terakhir = entry",
+        "terkait": ["swing_setup", "breakout_trading", "volume", "trend_following"],
+    },
 }
 
 # Mapping alias untuk kemudahan akses
@@ -500,6 +727,21 @@ EDU_ALIASES = {
     "commodity": "komoditas", "batubara": "komoditas", "nikel": "komoditas",
     "competitive advantage": "moat", "keunggulan": "moat",
     "management": "manajemen",
+    # Corporate Action
+    "aksi korporasi": "corporate_action", "corporate": "corporate_action",
+    "rights": "rights_issue", "hmetd": "rights_issue", "right issue": "rights_issue",
+    "warrant": "waran", "warrants": "waran",
+    "split": "stock_split", "reverse split": "stock_split", "pemecahan saham": "stock_split",
+    "buy back": "buyback", "treasury": "buyback", "beli kembali": "buyback",
+    "initial public offering": "ipo", "listing": "ipo", "ipo saham": "ipo",
+    # Strategi Trading
+    "trend": "trend_following", "trend follow": "trend_following", "tren": "trend_following",
+    "swing": "swing_setup", "setup": "swing_setup", "16 setup": "swing_setup",
+    "breakout": "breakout_trading", "bo": "breakout_trading",
+    "pullback": "pullback_entry", "retracement": "pullback_entry",
+    "risk": "risk_management", "manajemen risiko": "risk_management", "stop loss": "risk_management",
+    "sizing": "position_sizing", "lot": "position_sizing", "ukuran posisi": "position_sizing",
+    "volatility contraction": "vcp", "minervini": "vcp",
 }
 
 KAMUS = {
@@ -538,68 +780,6 @@ KAMUS = {
     "buyback":      "**Buyback** — Perusahaan membeli kembali sahamnya sendiri. Umumnya bullish untuk harga saham.",
 }
 
-QUIZ_BANK = [
-    {
-        "soal": "RSI sebuah saham menunjukkan angka 25. Apa artinya?",
-        "opsi": ["A. Overbought, siap jual", "B. Oversold, potensi rebound", "C. Trend sangat kuat ke atas", "D. Volume sedang rendah"],
-        "jawaban": 1,
-        "penjelasan": "RSI < 30 berarti saham dalam kondisi **oversold** (terlalu banyak dijual). Ini bukan sinyal beli otomatis, tapi menunjukkan potensi rebound. Konfirmasi dengan volume dan pola candlestick.",
-    },
-    {
-        "soal": "P/E Ratio suatu saham adalah 8x, sedangkan rata-rata sektornya 15x. Apa kesimpulan awalnya?",
-        "opsi": ["A. Saham overvalued, hindari", "B. Saham kemungkinan undervalued relatif sektor", "C. Perusahaan pasti merugi", "D. Tidak ada kesimpulan yang bisa diambil"],
-        "jawaban": 1,
-        "penjelasan": "P/E 8x di bawah rata-rata sektor 15x mengindikasikan saham **relatif murah**. Namun perlu dicek apakah P/E rendah karena masalah fundamental atau memang peluang. DYOR selalu!",
-    },
-    {
-        "soal": "MACD golden cross terjadi ketika...",
-        "opsi": ["A. Harga menembus resistance", "B. Garis MACD memotong Signal dari bawah ke atas", "C. RSI menembus level 50", "D. Volume tiba-tiba melonjak"],
-        "jawaban": 1,
-        "penjelasan": "**MACD Golden Cross** = garis MACD memotong garis Signal dari bawah ke atas. Ini sinyal momentum bullish mulai menguat. Lebih kuat jika terjadi di atas zero line.",
-    },
-    {
-        "soal": "Apa dampak kenaikan suku bunga The Fed terhadap IHSG?",
-        "opsi": ["A. IHSG pasti naik karena ekonomi AS kuat", "B. Tidak ada dampak ke Indonesia", "C. Modal asing cenderung keluar dari EM, IHSG tertekan", "D. Rupiah menguat otomatis"],
-        "jawaban": 2,
-        "penjelasan": "Suku bunga Fed naik → imbal hasil obligasi AS naik → investor asing tarik dana dari Emerging Market (EM) seperti Indonesia → **IHSG dan Rupiah tertekan**. Ini disebut capital outflow.",
-    },
-    {
-        "soal": "Seorang investor menemukan saham dengan P/B = 0.7x dan ROE = 18%. Ini mengindikasikan...",
-        "opsi": ["A. Saham overvalued karena ROE tinggi", "B. Saham berpotensi undervalued, harga di bawah nilai buku tapi bisnis menguntungkan", "C. Perusahaan pasti akan bangkrut", "D. Tidak ada informasi cukup"],
-        "jawaban": 1,
-        "penjelasan": "P/B < 1 berarti harga **di bawah nilai buku** (murah aset). ROE 18% berarti bisnis **menguntungkan dan efisien**. Kombinasi ini adalah salah satu setup favorit value investor.",
-    },
-    {
-        "soal": "Bollinger Bands menyempit (squeeze) mengindikasikan...",
-        "opsi": ["A. Saham sedang dalam downtrend kuat", "B. Volatilitas rendah, potensi breakout akan datang", "C. Volume sedang sangat tinggi", "D. RSI mendekati overbought"],
-        "jawaban": 1,
-        "penjelasan": "Bollinger Squeeze = **volatilitas sangat rendah**, pasar sedang 'mengumpulkan energi'. Breakout besar biasanya menyusul, bisa ke atas atau bawah. Tunggu arah breakout sebelum entry.",
-    },
-    {
-        "soal": "Apa yang dimaksud dengan Economic Moat?",
-        "opsi": ["A. Utang perusahaan yang sangat besar", "B. Keunggulan kompetitif berkelanjutan yang sulit ditiru pesaing", "C. Indikator teknikal berbasis volume", "D. Rasio likuiditas perusahaan"],
-        "jawaban": 1,
-        "penjelasan": "**Economic Moat** (istilah Warren Buffett) = keunggulan kompetitif yang melindungi bisnis dari persaingan, seperti merek kuat, switching cost tinggi, network effect, atau cost advantage.",
-    },
-    {
-        "soal": "Inflasi Indonesia naik ke 6%. Sektor saham mana yang biasanya paling terdampak negatif?",
-        "opsi": ["A. Energi & Tambang", "B. Properti & Utilitas", "C. Perbankan", "D. Konsumer Primer"],
-        "jawaban": 1,
-        "penjelasan": "Inflasi tinggi → **suku bunga naik** → biaya cicilan KPR dan konstruksi naik → **sektor properti** paling terdampak. Utilitas juga tertekan karena biaya operasional naik tapi tarif diatur pemerintah.",
-    },
-    {
-        "soal": "Graham Number sebuah saham adalah Rp 8.000, harga pasar Rp 5.000. Berapa Margin of Safety-nya?",
-        "opsi": ["A. 37.5%", "B. 62.5%", "C. 25%", "D. 160%"],
-        "jawaban": 0,
-        "penjelasan": "MoS = (Graham Number - Harga) ÷ Graham Number × 100% = (8.000 - 5.000) ÷ 8.000 × 100% = **37.5%**. MoS > 30% adalah zona aman menurut Graham.",
-    },
-    {
-        "soal": "Apa arti CMF (Chaikin Money Flow) bernilai +0.25?",
-        "opsi": ["A. Harga akan turun 25%", "B. Aliran uang positif, uang masuk ke saham (bullish)", "C. Volume 25% di atas rata-rata", "D. RSI berada di level 25"],
-        "jawaban": 1,
-        "penjelasan": "**CMF > 0.1** = uang masuk (akumulasi) → bullish. CMF +0.25 artinya tekanan beli cukup kuat. CMF < -0.1 berarti distribusi (uang keluar) → bearish.",
-    },
-]
 
 # Tip harian per kategori (Senin–Jumat)
 DAILY_TIPS = {
@@ -3035,7 +3215,7 @@ def calc_confluence(r_data: dict, ichi: dict, srsi_k: float, srsi_d: float) -> i
     return sum(passed for _, passed in calc_confluence_breakdown(r_data, ichi, srsi_k, srsi_d))
 
 # ── Breakout Alert State (reset harian) ──────────────────────────────────────
-_BREAKOUT_ALERTED: dict = {}   # {code: {"dir": "up"/"down", "level": float, "date": str}}
+_SWING_ALERTED: dict = {}   # {code: {"date": str, "quality": int, "signal": str}}
 
 def detect_breakout(code):
     """
@@ -7200,36 +7380,6 @@ class FAView(ui.View):
         e.set_footer(text="⚠️ Bukan rekomendasi investasi")
         await interaction.followup.send(embed=e)
 
-class QuizView(ui.View):
-    def __init__(self, data: dict):
-        super().__init__(timeout=60)
-        self.data = data
-        self.answered = False
-        labels = ["🅐", "🅑", "🅒", "🅓"]
-        for i, opsi in enumerate(data["opsi"]):
-            btn = ui.Button(label=f"{labels[i]} {opsi[3:]}"[:80],
-                            style=discord.ButtonStyle.secondary, custom_id=str(i), row=i // 2)
-            btn.callback = self._make_cb(i)
-            self.add_item(btn)
-
-    def _make_cb(self, idx: int):
-        async def callback(interaction: discord.Interaction):
-            if self.answered:
-                await interaction.response.send_message("Kamu sudah menjawab!", ephemeral=True)
-                return
-            self.answered = True
-            correct = idx == self.data["jawaban"]
-            for item in self.children:
-                item.disabled = True
-                if int(item.custom_id) == self.data["jawaban"]:
-                    item.style = discord.ButtonStyle.success
-                elif int(item.custom_id) == idx and not correct:
-                    item.style = discord.ButtonStyle.danger
-            await interaction.response.edit_message(view=self)
-            result = "✅ **Benar!**" if correct else f"❌ **Salah!** Jawaban: {self.data['opsi'][self.data['jawaban']]}"
-            e = discord.Embed(description=f"{result}\n\n💡 {self.data['penjelasan']}", color=0x00e676 if correct else 0xff1744)
-            await interaction.followup.send(embed=e)
-        return callback
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # STRATEGY LAB — Backtest berbagai strategi TA
@@ -9437,11 +9587,10 @@ async def help_cmd(ctx):
         "`!fascan [sektor]` → Filter per sektor\n"
         "`!weeklybrief` → Weekly fundamental digest"), inline=False)
     e.add_field(name="📚 Edukasi (Channel Edu)", value=(
-        "`!edu` → Daftar semua topik\n"
-        "`!edu [topik]` → Materi lengkap (rsi, macd, pe, inflasi, moat...)\n"
+        "`!edu` → Daftar semua topik (30 topik)\n"
+        "`!edu [topik]` → Materi lengkap (rsi, macd, pe, inflasi, vcp, ipo, waran, trend...)\n"
         "`!kamus [istilah]` → Definisi istilah keuangan\n"
-        "`!quiz` → Mini quiz interaktif pilihan ganda\n"
-        "📅 Auto: tip harian 07:30 | quiz 13:00 | lesson Senin 08:00"), inline=False)
+        "📅 Auto: tip harian 07:30 | lesson Senin 08:00"), inline=False)
     e.add_field(name="📦 Volume & Dividen", value=(
         "`!volume` / `!volume [sektor/idx30/lq45]` → Scan volume spike\n"
         "`!volume [KODE]` → Detail volume + money flow\n"
@@ -9963,7 +10112,7 @@ def edu_topic_embed(key: str):
     if t.get("terkait"):
         e.add_field(name="🔗 Topik Terkait",
             value=" ".join([f"`!edu {k}`" for k in t["terkait"]]), inline=False)
-    e.set_footer(text="SignalBot IDX — Edukasi Saham | !kamus [istilah] | !quiz")
+    e.set_footer(text="SignalBot IDX — Edukasi Saham | !kamus [istilah] | !edu [topik]")
     return e
 
 def daily_tip_embed(weekday: int):
@@ -9979,7 +10128,7 @@ def daily_tip_embed(weekday: int):
     e.add_field(name="", value=(
         "📚 Pelajari lebih lanjut: `!edu [topik]`\n"
         "📖 Cari istilah: `!kamus [istilah]`\n"
-        "🎯 Uji pengetahuan: `!quiz`"), inline=False)
+        "📚 Belajar lebih: `!edu [topik]`"), inline=False)
     e.set_footer(text=f"SignalBot IDX — Edukasi Saham | {datetime.now(WIB).strftime('%H:%M WIB')}")
     return e
 
@@ -9999,7 +10148,7 @@ async def build_weekly_lesson():
     if t.get("contoh"):
         e.add_field(name="📘 Contoh Nyata", value=t["contoh"], inline=False)
     e.add_field(name="🧠 Self-Test",
-        value=f"Ketik `!quiz` untuk uji pemahaman, atau `!edu {key}` untuk baca ulang kapanpun.", inline=False)
+        value=f"Ketik `!edu {key}` untuk baca ulang kapanpun, atau `!edu` untuk lihat semua topik.", inline=False)
     e.set_footer(text="SignalBot IDX — Edukasi Saham | Lesson berputar tiap minggu")
     return e
 
@@ -10021,7 +10170,7 @@ async def edu_cmd(ctx, *, topik: str = None):
                 value=" ".join([f"`{k}`" for k in ks]), inline=False)
         e.add_field(name="🔍 Alias yang tersedia",
             value="`bb`, `sr`, `per`, `pbv`, `bi rate`, `kurs`, dll → ketik `!edu [alias]`", inline=False)
-        e.set_footer(text="!kamus [istilah] | !quiz | !weeklybrief")
+        e.set_footer(text="!kamus [istilah] | !edu [topik] | !weeklybrief")
         await ctx.send(embed=e)
         return
 
@@ -10066,18 +10215,6 @@ async def kamus_cmd(ctx, *, istilah: str = None):
     e.set_footer(text="SignalBot IDX — Kamus Istilah | !edu [topik] untuk penjelasan lengkap")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
-
-@bot.command(name="quiz")
-async def quiz_cmd(ctx):
-    import random as _rand
-    data = _rand.choice(QUIZ_BANK)
-    e = discord.Embed(
-        title="🎯 Mini Quiz — Seberapa Paham Kamu?",
-        description=f"**{data['soal']}**",
-        color=0x7c4dff, timestamp=datetime.now())
-    e.set_footer(text="Pilih jawaban dalam 60 detik | SignalBot IDX Edukasi")
-    await ctx.message.add_reaction("✅")
-    await ctx.send(embed=e, view=QuizView(data))
 
 @bot.command(name="regime")
 async def regime_cmd(ctx):
@@ -12596,19 +12733,19 @@ async def edu_loop():
         e = await build_weekly_lesson()
         await channel.send(embed=e)
 
-    elif h == 13 and m == 0:               # 13:00 — Quiz siang
-        import random as _rand
-        data = _rand.choice(QUIZ_BANK)
-        e = discord.Embed(
-            title="🎯 Quiz Siang — Uji Pemahamanmu!",
-            description=f"**{data['soal']}**",
-            color=0x7c4dff, timestamp=datetime.now())
-        e.set_footer(text="Pilih jawaban dalam 60 detik | SignalBot IDX Edukasi")
-        await channel.send(embed=e, view=QuizView(data))
 
-# ─── Breakout Alert Loop ──────────────────────────────────────────────────────
+# ─── Swing Alert Loop ─────────────────────────────────────────────────────────
 @tasks.loop(minutes=15)
 async def breakout_alert_loop():
+    """
+    Scan swing setup setiap 15 menit jam bursa.
+    Menggunakan generate_signal() — logika identik dengan !signal.
+    Alert hanya dikirim jika:
+      - signal BUY / STRONG BUY
+      - swing_setup quality >= 60
+      - Belum pernah alert hari ini untuk saham yang sama
+        (kecuali quality naik >= 15 poin dari alert sebelumnya)
+    """
     ch_id = ALERT_CHANNEL if ALERT_CHANNEL else SIGNAL_CHANNEL
     if ch_id == 0: return
     now = datetime.now(WIB)
@@ -12621,41 +12758,51 @@ async def breakout_alert_loop():
     found = []
 
     for code in WATCHLIST_FLAT:
-        b = await asyncio.to_thread(detect_breakout, code)
-        if b is None: continue
-        if b["status"] not in ("breakout", "breakdown"): continue
+        r = await asyncio.to_thread(generate_signal, code)
+        if r is None: continue
 
-        # Deduplication — skip jika sudah alert hari ini di level yang sama
-        key   = f"{code}_{b['direction']}"
-        prev  = _BREAKOUT_ALERTED.get(key)
-        if prev and prev["date"] == today and abs(prev["level"] - b["level"]) < b["atr"]:
-            continue
+        # Filter 1: harus BUY atau STRONG BUY
+        if "BUY" not in r.get("signal", ""): continue
 
-        # Catat dan kirim
-        _BREAKOUT_ALERTED[key] = {"date": today, "level": b["level"], "dir": b["direction"]}
-        found.append(b)
+        # Filter 2: swing setup harus ada dan quality >= 60
+        sw = r.get("swing_setup")
+        quality = sw.get("quality", 0) if sw else 0
+        if quality < 60: continue
+
+        # Deduplication — skip jika sudah alert hari ini dengan quality serupa
+        prev = _SWING_ALERTED.get(code)
+        if prev and prev["date"] == today:
+            if quality < prev["quality"] + 15:   # re-alert hanya jika naik >= 15 poin
+                continue
+
+        _SWING_ALERTED[code] = {"date": today, "quality": quality, "signal": r["signal"]}
+        found.append(r)
 
     if not found: return
 
-    # Kirim header ringkas dulu
+    # Kirim header ringkas
     lines = []
-    for b in found:
-        vol_icon = "✅" if b["vol_ok"] else "⚠️vol"
+    for r in found:
+        sw   = r.get("swing_setup") or {}
+        q    = sw.get("quality", 0)
+        name = sw.get("setup_name", "—")
+        q_bar = "🟢" if q >= 80 else "🟡"
         lines.append(
-            f"{b['type'].split()[0]} **{b['code']}** Rp {b['price']:,.0f} "
-            f"tembus {b['level']:,.0f} | {vol_icon} {b['vol_ratio']}x")
+            f"{q_bar} **{r['code']}** — {name} (Q={q}) | "
+            f"Rp {r['price']:,.0f} | {r['signal']}")
+
     summary = discord.Embed(
-        title=f"🔔 Breakout Alert — {len(found)} sinyal",
+        title=f"🔔 Swing Alert — {len(found)} setup aktif",
         description="\n".join(lines),
-        color=0x00e676 if any(b["direction"]=="up" for b in found) else 0xff1744,
+        color=0x00e676,
         timestamp=datetime.now())
     summary.set_footer(text=f"SignalBot IDX v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
     await channel.send(embed=summary)
 
-    # Kirim detail per saham (maks 5)
-    for b in found[:5]:
-        await channel.send(embed=breakout_embed(b, is_alert=True))
-        await asyncio.sleep(0.5)
+    # Kirim detail per saham (maks 5) — embed identik dengan !signal
+    for r in found[:5]:
+        await channel.send(embed=signal_embed(r), view=SignalView(r["code"]))
+        await asyncio.sleep(1)
 
 # ─── Journal Eval Loop ──────────────────────────────────────────────────────
 @tasks.loop(minutes=1)
