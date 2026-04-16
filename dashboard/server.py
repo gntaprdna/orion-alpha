@@ -249,6 +249,214 @@ async def api_prices():
     return JSONResponse(data)
 
 
+@app.get("/api/detail/{code}")
+async def api_detail(code: str):
+    """Full signal detail — sama persis dengan !signal di Discord."""
+    loop = asyncio.get_running_loop()
+    r = await loop.run_in_executor(None, _bot.generate_signal, code.upper())
+    if not r:
+        return JSONResponse({"error": f"Data tidak tersedia untuk {code}"}, status_code=404)
+
+    # Flatten untuk JSON (remove non-serializable)
+    sw = r.get("swing_setup")
+    sb = r.get("swing_build")
+    ichi = r.get("ichi") or {}
+
+    return JSONResponse({
+        "code": r.get("code"), "price": r.get("price"),
+        "price_chg": r.get("price_chg"), "price_chg_pct": r.get("price_chg_pct"),
+        "signal": r.get("signal"), "score": r.get("score"),
+        "raw_score": r.get("raw_score"), "confluence": r.get("confluence"),
+        "rsi": r.get("rsi"), "macd_hist": r.get("macd_hist"),
+        "adx": r.get("adx"), "pdi": r.get("pdi"), "ndi": r.get("ndi"),
+        "ema20": r.get("ema20"), "ema50": r.get("ema50"),
+        "ema100": r.get("ema100"), "ema200": r.get("ema200"),
+        "bb_upper": r.get("bb_upper"), "bb_lower": r.get("bb_lower"),
+        "st_bull": r.get("st_bull"), "st_line": r.get("st_line"),
+        "psar": r.get("psar"), "psar_bull": r.get("psar_bull"),
+        "mfi": r.get("mfi"), "cmf": r.get("cmf"),
+        "vol_ratio": r.get("vol_ratio"), "atr": r.get("atr"),
+        "sl": r.get("sl"), "tp1": r.get("tp1"), "tp2": r.get("tp2"),
+        "rr": r.get("rr"), "sl_method": r.get("sl_method"),
+        "best_entry": r.get("best_entry"), "best_entry_hi": r.get("best_entry_hi"),
+        "best_entry_reason": r.get("best_entry_reason"),
+        "risk_score": r.get("risk_score"), "risk_level": r.get("risk_level"),
+        "risk_factors": r.get("risk_factors", []),
+        "warnings": r.get("warnings", []),
+        "candles": r.get("candles", []),
+        "divergence": r.get("divergence"),
+        "resist": r.get("resist", []), "support": r.get("support", []),
+        "liquidity_grade": r.get("liquidity_grade"),
+        "vol_regime": r.get("vol_regime"),
+        "foreign_flow_label": r.get("foreign_flow_label"),
+        "confluence_breakdown": [
+            {"label": lbl, "passed": bool(p)}
+            for lbl, p in (r.get("confluence_breakdown") or [])
+        ],
+        "swing_setup": {
+            "name": sw.get("setup_name"), "type": sw.get("setup_type"),
+            "quality": sw.get("quality"), "direction": sw.get("direction"),
+            "entry_zone_lo": sw.get("entry_zone_lo"),
+            "entry_zone_hi": sw.get("entry_zone_hi"),
+            "checklist": [
+                {"label": lbl, "passed": bool(p)}
+                for lbl, p, _ in (sw.get("checklist") or [])
+            ],
+        } if sw else None,
+        "updated": datetime.now(WIB).strftime("%H:%M WIB"),
+    })
+
+
+@app.get("/api/chart-data/{code}")
+async def api_chart_data(code: str, period: str = "6mo"):
+    """OHLCV data untuk candlestick chart (lightweight-charts format)."""
+    def _get_ohlcv():
+        df = _bot.get_df(code.upper(), period, "1d")
+        if df is None or df.empty:
+            return []
+        df = _bot._flatten_yf(df)
+        result = []
+        for idx, row in df.iterrows():
+            ts = int(idx.timestamp())
+            try:
+                result.append({
+                    "time": ts,
+                    "open":  round(float(row["Open"]), 2),
+                    "high":  round(float(row["High"]), 2),
+                    "low":   round(float(row["Low"]), 2),
+                    "close": round(float(row["Close"]), 2),
+                    "volume": int(row.get("Volume", 0)),
+                })
+            except (ValueError, TypeError):
+                continue
+        return result
+
+    cache_key = f"chart_{code}_{period}"
+    cached = _cache_get(cache_key)
+    if cached:
+        return JSONResponse(cached)
+
+    data = await asyncio.get_running_loop().run_in_executor(None, _get_ohlcv)
+    if data:
+        _cache_set(cache_key, data)
+    return JSONResponse(data)
+
+
+@app.get("/api/news")
+async def api_news(source: str = "all"):
+    """News dari RSS — global, id, atau semua."""
+    cache_key = f"news_{source}"
+    cached = _cache_get(cache_key)
+    if cached:
+        return JSONResponse(cached)
+
+    def _fetch():
+        results = []
+        if source in ("all", "global"):
+            try:
+                items = _bot.get_global_news(max_items=8)
+                for item in items:
+                    results.append({
+                        "title": item.get("title", ""),
+                        "publisher": item.get("publisher", ""),
+                        "link": item.get("link", ""),
+                        "source": "global",
+                    })
+            except Exception:
+                pass
+        if source in ("all", "id"):
+            try:
+                items = _bot.get_indonesia_news(max_items=8)
+                for item in items:
+                    results.append({
+                        "title": item.get("title", ""),
+                        "publisher": item.get("publisher", ""),
+                        "link": item.get("link", ""),
+                        "source": "id",
+                    })
+            except Exception:
+                pass
+        return results
+
+    data = await asyncio.get_running_loop().run_in_executor(None, _fetch)
+    _cache_set(cache_key, data)
+    return JSONResponse(data)
+
+
+@app.get("/api/fundamental/{code}")
+async def api_fundamental(code: str):
+    """Data fundamental + scoring."""
+    cache_key = f"fa_{code}"
+    cached = _cache_get(cache_key)
+    if cached:
+        return JSONResponse(cached)
+
+    def _get_fa():
+        raw = _bot.get_fundamental(code.upper())
+        if not raw:
+            return None
+        analysis = _bot.analyze_fundamental(raw)
+        raw["fa_score"] = analysis.get("score", 0)
+        raw["fa_details"] = analysis.get("details", {})
+        return raw
+
+    data = await asyncio.get_running_loop().run_in_executor(None, _get_fa)
+    if not data:
+        return JSONResponse({"error": f"Data fundamental tidak tersedia untuk {code}"}, status_code=404)
+    _cache_set(cache_key, data)
+    return JSONResponse(data)
+
+
+@app.get("/api/setup-memory")
+async def api_setup_memory():
+    """Setup memory aktif — untuk re-entry zone di dashboard."""
+    try:
+        rows = await asyncio.get_running_loop().run_in_executor(
+            None, _bot.setup_memory_get_active)
+        results = []
+        for r in rows:
+            results.append({
+                "code":           r["code"],
+                "setup_name":     r["setup_name"],
+                "quality":        r["quality"],
+                "signal":         r["signal"],
+                "price_at_detect":r["price_at_detect"],
+                "entry_zone_lo":  r["entry_zone_lo"],
+                "entry_zone_hi":  r["entry_zone_hi"],
+                "sl":             r["sl"],
+                "tp1":            r["tp1"],
+                "rr":             r["rr"],
+                "detected_date":  r["detected_date"],
+                "expires_date":   r["expires_date"],
+                "alerted":        bool(r["alerted_reentry"]),
+                "status":         r["status"],
+            })
+        return JSONResponse(results)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
+
+
+@app.get("/api/backtest/{code}")
+async def api_backtest(code: str, period: str = "2y"):
+    """Backtest Setup Engine — bisa 15-30 detik per saham."""
+    if period not in ("1y", "2y", "3y"):
+        return JSONResponse({"error": "Period valid: 1y, 2y, 3y"}, status_code=400)
+
+    cache_key = f"bt_{code}_{period}"
+    cached = _cache_get(cache_key)
+    if cached:
+        return JSONResponse(cached)
+
+    loop = asyncio.get_running_loop()
+    data = await loop.run_in_executor(None, _bot.run_backtest_json, code.upper(), period)
+    if not data:
+        return JSONResponse(
+            {"error": f"Tidak cukup data/sinyal untuk backtest {code.upper()} ({period})"},
+            status_code=404)
+    _cache_set(cache_key, data)
+    return JSONResponse(data)
+
+
 @app.get("/api/status")
 async def api_status():
     return JSONResponse({

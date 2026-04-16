@@ -4,139 +4,487 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SignalBot IDX — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
 
 <!-- ── HEADER ── -->
 <header>
   <div class="header-left">
-    <div class="header-logo">SignalBot IDX <span>Web Dashboard</span></div>
+    <div class="header-logo">
+      <svg class="logo-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+        <polyline points="16 7 22 7 22 13"></polyline>
+      </svg>
+      <span class="logo-text">SignalBot <span class="logo-accent">IDX</span></span>
+    </div>
     <div class="market-status closed" id="market-status">
-      <span class="dot-pulse"></span>BURSA TUTUP
+      <span class="status-dot"></span>BURSA TUTUP
     </div>
   </div>
   <div class="header-right">
-    <span id="clock"></span>
-    <span id="refresh-countdown"></span>
-    <button class="refresh-btn" onclick="manualRefresh()">
-      <span class="btn-icon">⟳</span> Refresh
+    <span id="clock" class="clock-display"></span>
+    <span id="refresh-countdown" class="countdown-text"></span>
+    <button class="refresh-btn" onclick="manualRefresh()" title="Refresh data">
+      <svg class="refresh-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="23 4 23 10 17 10"></polyline>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+      </svg>
     </button>
   </div>
 </header>
 
-<div class="container">
+<!-- ── STICKY NAV TABS ── -->
+<nav class="nav-tabs" id="nav-tabs">
+  <button class="nav-tab active" onclick="goSection('overview', this)">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg>
+    Overview
+  </button>
+  <button class="nav-tab" onclick="goSection('screener', this)">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line></svg>
+    Screener
+  </button>
+  <button class="nav-tab" onclick="goSection('news', this)">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path><line x1="10" y1="6" x2="18" y2="6"></line><line x1="10" y1="10" x2="18" y2="10"></line><line x1="10" y1="14" x2="14" y2="14"></line></svg>
+    Berita
+  </button>
+  <button class="nav-tab" onclick="goSection('backtest', this)">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
+    Backtest
+  </button>
+</nav>
 
-  <!-- ── MACRO CARDS ── -->
-  <div class="macro-row">
-    <div class="macro-card neutral" id="card-ihsg">
-      <div class="mc-label">📈 IHSG</div>
-      <div class="mc-value" id="m-ihsg">—</div>
-      <div class="mc-change flat" id="m-ihsg-chg">—</div>
-    </div>
-    <div class="macro-card neutral" id="card-usd">
-      <div class="mc-label">💵 USD / IDR</div>
-      <div class="mc-value" id="m-usd">—</div>
-      <div class="mc-change flat" id="m-usd-chg">—</div>
-    </div>
-    <div class="macro-card neutral" id="card-gold">
-      <div class="mc-label">🥇 Gold (GC)</div>
-      <div class="mc-value" id="m-gold">—</div>
-      <div class="mc-change flat" id="m-gold-chg">—</div>
-    </div>
-    <div class="macro-card neutral" id="card-oil">
-      <div class="mc-label">🛢️ Oil Brent</div>
-      <div class="mc-value" id="m-oil">—</div>
-      <div class="mc-change flat" id="m-oil-chg">—</div>
-    </div>
-  </div>
+<main class="container">
 
-  <!-- ── REGIME BANNER ── -->
-  <div class="regime-banner">
-    <div class="regime-left">
-      <div>
-        <div class="regime-label">Market Regime</div>
-        <span class="regime-badge sideways" id="regime-badge">—</span>
-      </div>
-      <div class="regime-detail" id="regime-detail">—</div>
-    </div>
-    <div class="regime-right">
-      <div class="regime-stat">
-        <div class="rs-label">EMA 50</div>
-        <div class="rs-value" id="regime-ema50">—</div>
-      </div>
-      <div class="regime-stat">
-        <div class="rs-label">EMA 200</div>
-        <div class="rs-value" id="regime-ema200">—</div>
-      </div>
-      <div class="regime-stat">
-        <div class="rs-label">ADX</div>
-        <div class="rs-value" id="regime-adx">—</div>
-      </div>
-    </div>
-  </div>
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: OVERVIEW                                                       -->
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-overview" class="section active">
 
-  <!-- ── SUMMARY BAR ── -->
-  <div class="summary-bar">
-    <span class="summary-pill sb"><span class="pill-count" id="sum-sb">—</span> STRONG BUY</span>
-    <span class="summary-pill b"> <span class="pill-count" id="sum-b">—</span> BUY</span>
-    <span class="summary-divider">·</span>
-    <span class="summary-pill n"> <span class="pill-count" id="sum-n">—</span> NETRAL</span>
-    <span class="summary-divider">·</span>
-    <span class="summary-pill s"> <span class="pill-count" id="sum-s">—</span> SELL</span>
-    <span class="summary-pill ss"><span class="pill-count" id="sum-ss">—</span> STRONG SELL</span>
-  </div>
-
-  <!-- ── FILTER BAR ── -->
-  <div class="filter-bar">
-    <span class="filter-bar-label">Sektor</span>
-    <button class="filter-btn active" onclick="setSektor(this,'all')">Semua</button>
-    <button class="filter-btn" onclick="setSektor(this,'Perbankan')">Perbankan</button>
-    <button class="filter-btn" onclick="setSektor(this,'Energi & Tambang')">Energi</button>
-    <button class="filter-btn" onclick="setSektor(this,'Industri')">Industri</button>
-    <button class="filter-btn" onclick="setSektor(this,'Telko & Teknologi')">Telko</button>
-    <button class="filter-btn" onclick="setSektor(this,'Consumer & Ritel')">Consumer</button>
-    <button class="filter-btn" onclick="setSektor(this,'Emas & Mineral')">Emas</button>
-    <button class="filter-btn" onclick="setSektor(this,'Properti')">Properti</button>
-    <div class="filter-right">
-      <div class="search-wrap">
-        <span class="search-icon">🔍</span>
-        <input id="search-input" type="text" placeholder="Cari kode..." oninput="filterTable()" />
+    <!-- Macro Cards -->
+    <div class="macro-row">
+      <div class="macro-card" id="card-ihsg">
+        <div class="mc-header">
+          <span class="mc-label">IHSG</span>
+          <span class="mc-badge" id="m-ihsg-badge"></span>
+        </div>
+        <div class="mc-value" id="m-ihsg">--</div>
+        <div class="mc-change flat" id="m-ihsg-chg">--</div>
+      </div>
+      <div class="macro-card" id="card-usd">
+        <div class="mc-header">
+          <span class="mc-label">USD / IDR</span>
+          <span class="mc-badge" id="m-usd-badge"></span>
+        </div>
+        <div class="mc-value" id="m-usd">--</div>
+        <div class="mc-change flat" id="m-usd-chg">--</div>
+      </div>
+      <div class="macro-card" id="card-gold">
+        <div class="mc-header">
+          <span class="mc-label">Gold (XAU)</span>
+          <span class="mc-badge" id="m-gold-badge"></span>
+        </div>
+        <div class="mc-value" id="m-gold">--</div>
+        <div class="mc-change flat" id="m-gold-chg">--</div>
+      </div>
+      <div class="macro-card" id="card-oil">
+        <div class="mc-header">
+          <span class="mc-label">Oil Brent</span>
+          <span class="mc-badge" id="m-oil-badge"></span>
+        </div>
+        <div class="mc-value" id="m-oil">--</div>
+        <div class="mc-change flat" id="m-oil-chg">--</div>
       </div>
     </div>
+
+    <!-- Regime Banner -->
+    <div class="regime-banner" id="regime-banner">
+      <div class="regime-left">
+        <div class="regime-info">
+          <span class="regime-label">Market Regime</span>
+          <span class="regime-badge sideways" id="regime-badge">--</span>
+        </div>
+        <span class="regime-ihsg" id="regime-detail">--</span>
+      </div>
+      <div class="regime-stats">
+        <div class="regime-stat">
+          <span class="rs-label">EMA 50</span>
+          <span class="rs-value" id="regime-ema50">--</span>
+        </div>
+        <div class="regime-stat">
+          <span class="rs-label">EMA 200</span>
+          <span class="rs-value" id="regime-ema200">--</span>
+        </div>
+        <div class="regime-stat">
+          <span class="rs-label">ADX</span>
+          <span class="rs-value" id="regime-adx">--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Movers -->
+    <div class="movers-row">
+      <div class="movers-card">
+        <div class="movers-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#22c55e" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+          Top Gainers
+        </div>
+        <div id="top-gainers" class="movers-list">
+          <div class="mover-skeleton"></div><div class="mover-skeleton"></div><div class="mover-skeleton"></div>
+        </div>
+      </div>
+      <div class="movers-card">
+        <div class="movers-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ef4444" stroke-width="2.5"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>
+          Top Losers
+        </div>
+        <div id="top-losers" class="movers-list">
+          <div class="mover-skeleton"></div><div class="mover-skeleton"></div><div class="mover-skeleton"></div>
+        </div>
+      </div>
+      <div class="movers-card">
+        <div class="movers-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#3b82f6" stroke-width="2.5"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
+          Volume Tertinggi
+        </div>
+        <div id="top-volume" class="movers-list">
+          <div class="mover-skeleton"></div><div class="mover-skeleton"></div><div class="mover-skeleton"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Signal Summary -->
+    <div class="summary-bar">
+      <div class="summary-title">Ringkasan Signal</div>
+      <div class="summary-pills">
+        <span class="summary-pill sb"><span class="pill-count" id="sum-sb">0</span> STRONG BUY</span>
+        <span class="summary-pill b"><span class="pill-count" id="sum-b">0</span> BUY</span>
+        <span class="summary-pill n"><span class="pill-count" id="sum-n">0</span> NETRAL</span>
+        <span class="summary-pill s"><span class="pill-count" id="sum-s">0</span> SELL</span>
+        <span class="summary-pill ss"><span class="pill-count" id="sum-ss">0</span> STRONG SELL</span>
+      </div>
+    </div>
+
+    <!-- Setup Memory -->
+    <div id="setup-memory-section" class="setup-memory-section" style="display:none;">
+      <div class="section-header">
+        <h3 class="section-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+          Setup Memory &mdash; Re-Entry Zones
+        </h3>
+        <span id="setup-count" class="section-count"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kode</th><th>Setup</th><th>Quality</th><th>Harga Detect</th>
+              <th>Entry Zone</th><th>SL</th><th>TP1</th><th>R:R</th>
+              <th>Detected</th><th>Expires</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="setup-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: SCREENER                                                       -->
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-screener" class="section">
+
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+      <div class="filter-sectors">
+        <span class="filter-label">Sektor</span>
+        <button class="filter-btn active" onclick="setSektor(this,'all')">Semua</button>
+        <button class="filter-btn" onclick="setSektor(this,'Perbankan')">Perbankan</button>
+        <button class="filter-btn" onclick="setSektor(this,'Energi & Tambang')">Energi</button>
+        <button class="filter-btn" onclick="setSektor(this,'Industri')">Industri</button>
+        <button class="filter-btn" onclick="setSektor(this,'Telko & Teknologi')">Telko</button>
+        <button class="filter-btn" onclick="setSektor(this,'Consumer & Ritel')">Consumer</button>
+        <button class="filter-btn" onclick="setSektor(this,'Emas & Mineral')">Emas</button>
+        <button class="filter-btn" onclick="setSektor(this,'Properti')">Properti</button>
+      </div>
+      <div class="filter-actions">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input id="search-input" type="text" placeholder="Cari kode saham..." oninput="filterTable()" />
+        </div>
+        <div class="view-toggle">
+          <button class="view-btn active" onclick="setView('table',this)" title="Table view">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <button class="view-btn" onclick="setView('card',this)" title="Card view">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status + Progress -->
+    <div id="status-bar" class="status-bar"></div>
+    <div id="progress-bar" class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+
+    <!-- Table View -->
+    <div id="table-view" class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortTable('code')">Kode</th>
+            <th onclick="sortTable('price')">Harga</th>
+            <th onclick="sortTable('pct')">% Chg</th>
+            <th onclick="sortTable('signal')">Signal</th>
+            <th onclick="sortTable('pct_score')">Score</th>
+            <th onclick="sortTable('confluence')">Confluence</th>
+            <th onclick="sortTable('rsi')">RSI</th>
+            <th onclick="sortTable('adx')">ADX</th>
+            <th onclick="sortTable('vol_ratio')">Vol Ratio</th>
+            <th>Trend</th>
+            <th onclick="sortTable('macd_hist')">MACD Hist</th>
+            <th>Update</th>
+          </tr>
+        </thead>
+        <tbody id="signal-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- Card View -->
+    <div id="card-view" class="card-grid" style="display:none;"></div>
+
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: NEWS                                                           -->
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-news" class="section">
+    <div class="news-header">
+      <h2 class="section-title">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path><line x1="10" y1="6" x2="18" y2="6"></line><line x1="10" y1="10" x2="18" y2="10"></line><line x1="10" y1="14" x2="14" y2="14"></line></svg>
+        Berita Pasar
+      </h2>
+      <div class="news-tabs">
+        <button class="news-tab active" onclick="loadNews('all',this)">Semua</button>
+        <button class="news-tab" onclick="loadNews('global',this)">Global</button>
+        <button class="news-tab" onclick="loadNews('id',this)">Indonesia</button>
+      </div>
+    </div>
+    <div id="news-list" class="news-grid">
+      <div class="news-skeleton"></div><div class="news-skeleton"></div>
+      <div class="news-skeleton"></div><div class="news-skeleton"></div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: BACKTEST                                                       -->
+  <!-- ════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-backtest" class="section">
+
+    <!-- Input Form -->
+    <div class="bt-form">
+      <div class="bt-form-inner">
+        <div class="bt-form-group">
+          <label class="bt-label">Kode Saham</label>
+          <input id="bt-code" type="text" class="bt-input" placeholder="cth: BBCA" value="BBCA" />
+        </div>
+        <div class="bt-form-group">
+          <label class="bt-label">Period</label>
+          <div class="bt-period-btns">
+            <button class="bt-period" onclick="setBtPeriod('1y',this)">1 Tahun</button>
+            <button class="bt-period active" onclick="setBtPeriod('2y',this)">2 Tahun</button>
+            <button class="bt-period" onclick="setBtPeriod('3y',this)">3 Tahun</button>
+          </div>
+        </div>
+        <button class="bt-run-btn" onclick="runBacktest()" id="bt-run-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          Run Backtest
+        </button>
+      </div>
+      <div class="bt-hint">Backtest Setup Engine — simulasi historis dengan logika sama persis seperti !signal. Proses ~15-30 detik.</div>
+    </div>
+
+    <!-- Loading -->
+    <div id="bt-loading" class="bt-loading" style="display:none;">
+      <span class="spinner"></span>
+      <span id="bt-loading-text">Menjalankan backtest...</span>
+    </div>
+
+    <!-- Error -->
+    <div id="bt-error" class="bt-error" style="display:none;"></div>
+
+    <!-- Results -->
+    <div id="bt-results" style="display:none;">
+
+      <!-- Stats Cards -->
+      <div class="bt-stats-row">
+        <div class="bt-stat-card">
+          <div class="bt-stat-label">Total Return</div>
+          <div class="bt-stat-value" id="bt-total-return">--</div>
+        </div>
+        <div class="bt-stat-card">
+          <div class="bt-stat-label">Win Rate</div>
+          <div class="bt-stat-value" id="bt-win-rate">--</div>
+        </div>
+        <div class="bt-stat-card">
+          <div class="bt-stat-label">Profit Factor</div>
+          <div class="bt-stat-value" id="bt-profit-factor">--</div>
+        </div>
+        <div class="bt-stat-card">
+          <div class="bt-stat-label">Expectancy</div>
+          <div class="bt-stat-value" id="bt-expectancy">--</div>
+        </div>
+        <div class="bt-stat-card">
+          <div class="bt-stat-label">Max Drawdown</div>
+          <div class="bt-stat-value" id="bt-max-dd">--</div>
+        </div>
+        <div class="bt-stat-card">
+          <div class="bt-stat-label">Total Trades</div>
+          <div class="bt-stat-value" id="bt-total-trades">--</div>
+        </div>
+      </div>
+
+      <!-- Secondary Stats -->
+      <div class="bt-stats-secondary">
+        <span id="bt-avg-gain"></span>
+        <span id="bt-avg-loss"></span>
+        <span id="bt-avg-hold"></span>
+        <span id="bt-win-streak"></span>
+        <span id="bt-loss-streak"></span>
+      </div>
+
+      <!-- Equity Chart -->
+      <div class="bt-section-card">
+        <div class="bt-section-title">Equity Curve</div>
+        <div id="bt-equity-chart" style="width:100%;height:320px;border-radius:8px;overflow:hidden;"></div>
+      </div>
+
+      <!-- Per-Trade Bar Chart -->
+      <div class="bt-section-card">
+        <div class="bt-section-title">Per-Trade Return (%)</div>
+        <div id="bt-trade-chart" style="width:100%;height:240px;border-radius:8px;overflow:hidden;"></div>
+      </div>
+
+      <!-- Setup Breakdown -->
+      <div class="bt-section-card">
+        <div class="bt-section-title">Per-Setup Breakdown</div>
+        <div id="bt-setup-breakdown" class="bt-setup-grid"></div>
+      </div>
+
+      <!-- Trade History Table -->
+      <div class="bt-section-card">
+        <div class="bt-section-title">
+          Riwayat Trade
+          <span id="bt-trade-count" class="section-count"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Setup</th><th>Entry Date</th><th>Exit Date</th>
+                <th>Entry</th><th>Exit</th><th>Gain %</th>
+                <th>Hold</th><th>Exit Reason</th><th>Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="bt-trades-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+
+</main>
+
+<!-- ── DETAIL SLIDE PANEL ── -->
+<div id="panel-overlay" class="panel-overlay" onclick="closePanel(event)">
+  <div class="slide-panel" id="slide-panel" onclick="event.stopPropagation()">
+    <div class="panel-header">
+      <div class="panel-title-row">
+        <span class="panel-code" id="mod-code">--</span>
+        <span class="panel-signal" id="mod-signal">--</span>
+      </div>
+      <button class="panel-close" onclick="closePanel()" title="Tutup">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <!-- Panel Tabs -->
+    <div class="panel-tabs">
+      <button class="ptab active" onclick="panelTab('ta',this)">Teknikal</button>
+      <button class="ptab" onclick="panelTab('chart',this)">Chart</button>
+      <button class="ptab" onclick="panelTab('fa',this)">Fundamental</button>
+    </div>
+
+    <!-- TA Panel -->
+    <div id="tab-ta" class="panel-content active">
+      <div class="detail-grid">
+        <div class="detail-card">
+          <div class="dc-title">Harga & Perubahan</div>
+          <div id="mod-price-info" class="dc-body">--</div>
+        </div>
+        <div class="detail-card">
+          <div class="dc-title">Entry / SL / TP</div>
+          <div id="mod-sltp" class="dc-body">--</div>
+        </div>
+        <div class="detail-card">
+          <div class="dc-title">Risk Meter</div>
+          <div id="mod-risk" class="dc-body">--</div>
+        </div>
+        <div class="detail-card">
+          <div class="dc-title">Flow & Likuiditas</div>
+          <div id="mod-flow" class="dc-body">--</div>
+        </div>
+      </div>
+      <div class="detail-card" style="margin-top:12px;">
+        <div class="dc-title">Indikator Teknikal</div>
+        <div id="mod-indicators" class="dc-body indicator-grid">--</div>
+      </div>
+      <div class="detail-card" style="margin-top:12px;">
+        <div class="dc-title">Confluence Checklist <span class="dc-subtitle">(0-12)</span></div>
+        <div id="mod-confluence" class="dc-body">--</div>
+      </div>
+      <div id="mod-swing-section" class="detail-card" style="margin-top:12px;display:none;">
+        <div class="dc-title">Swing Setup</div>
+        <div id="mod-swing" class="dc-body">--</div>
+      </div>
+      <div id="mod-warnings-section" class="detail-card" style="margin-top:12px;display:none;">
+        <div class="dc-title">Warnings</div>
+        <div id="mod-warnings" class="dc-body">--</div>
+      </div>
+    </div>
+
+    <!-- Chart Panel -->
+    <div id="tab-chart" class="panel-content">
+      <div class="chart-controls">
+        <button class="chart-period active" onclick="loadChart(panelCode,'3mo',this)">3M</button>
+        <button class="chart-period" onclick="loadChart(panelCode,'6mo',this)">6M</button>
+        <button class="chart-period" onclick="loadChart(panelCode,'1y',this)">1Y</button>
+      </div>
+      <div id="chart-container" style="width:100%;height:420px;border-radius:8px;overflow:hidden;"></div>
+    </div>
+
+    <!-- FA Panel -->
+    <div id="tab-fa" class="panel-content">
+      <div id="mod-fa-content" class="dc-body">Klik tab Fundamental untuk memuat data...</div>
+    </div>
   </div>
-
-  <!-- ── STATUS + PROGRESS ── -->
-  <div id="status-bar"></div>
-  <div id="progress-bar"><div id="progress-fill"></div></div>
-
-  <!-- ── TABLE ── -->
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th onclick="sortTable('code')">Kode</th>
-          <th onclick="sortTable('price')">Harga</th>
-          <th onclick="sortTable('pct')">% Chg</th>
-          <th onclick="sortTable('signal')">Signal</th>
-          <th onclick="sortTable('pct_score')">Score /100</th>
-          <th onclick="sortTable('confluence')">Conf /12</th>
-          <th onclick="sortTable('rsi')">RSI</th>
-          <th onclick="sortTable('adx')">ADX</th>
-          <th onclick="sortTable('vol_ratio')">Vol Ratio</th>
-          <th>EMA · ST</th>
-          <th onclick="sortTable('macd_hist')">MACD Hist</th>
-          <th>Update</th>
-        </tr>
-      </thead>
-      <tbody id="signal-tbody"></tbody>
-    </table>
-  </div>
-
 </div>
 
 <footer>
-  SignalBot IDX Dashboard &nbsp;·&nbsp; Data yfinance (delay ~15 menit) &nbsp;·&nbsp; Bukan rekomendasi investasi resmi
+  <div class="footer-content">
+    <span class="footer-brand">SignalBot IDX</span>
+    <span class="footer-sep">&middot;</span>
+    <span>Data yfinance (delay ~15 menit)</span>
+    <span class="footer-sep">&middot;</span>
+    <span>Bukan rekomendasi investasi resmi</span>
+  </div>
 </footer>
 
 <script src="/static/app.js"></script>

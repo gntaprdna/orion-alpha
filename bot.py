@@ -3223,6 +3223,55 @@ def calc_confluence(r_data: dict, ichi: dict, srsi_k: float, srsi_d: float) -> i
 # ── Breakout Alert State (reset harian) ──────────────────────────────────────
 _SWING_ALERTED: dict = {}   # {code: {"date": str, "quality": int, "signal": str}}
 
+# ── Persistent Cache — survive restart ────────────────────────────────────────
+import json as _json
+_CACHE_DIR = Path("data")
+_CACHE_FILE = _CACHE_DIR / "cache.json"
+
+def _cache_load():
+    """Load persistent cache dari file. Dipanggil saat startup."""
+    global _SWING_ALERTED, _REGIME_CACHE
+    try:
+        if not _CACHE_FILE.exists():
+            return
+        with open(_CACHE_FILE, "r") as f:
+            data = _json.load(f)
+        # Restore swing alerted — hanya data hari ini
+        today = datetime.now(WIB).strftime("%Y-%m-%d")
+        saved_alerted = data.get("swing_alerted", {})
+        _SWING_ALERTED.update({
+            k: v for k, v in saved_alerted.items()
+            if v.get("date") == today
+        })
+        # Restore regime cache — hanya jika belum expired (30 menit)
+        import time
+        regime = data.get("regime_cache")
+        if regime and (time.time() - regime.get("ts", 0)) < 1800:
+            _REGIME_CACHE["regime"] = regime.get("regime")
+            _REGIME_CACHE["data"]   = regime.get("data")
+            _REGIME_CACHE["ts"]     = regime.get("ts", 0)
+        print(f"[CACHE] Loaded: {len(_SWING_ALERTED)} alerted, regime={'yes' if _REGIME_CACHE.get('data') else 'no'}")
+    except Exception as e:
+        print(f"[CACHE] Load error: {e}")
+
+def _cache_save():
+    """Simpan cache ke file. Dipanggil periodik."""
+    try:
+        _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        data = {
+            "swing_alerted": _SWING_ALERTED,
+            "regime_cache": {
+                "regime": _REGIME_CACHE.get("regime"),
+                "data":   _REGIME_CACHE.get("data"),
+                "ts":     _REGIME_CACHE.get("ts", 0),
+            },
+            "saved_at": datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S WIB"),
+        }
+        with open(_CACHE_FILE, "w") as f:
+            _json.dump(data, f, indent=2, default=str)
+    except Exception as e:
+        print(f"[CACHE] Save error: {e}")
+
 def detect_breakout(code):
     """
     Deteksi breakout resistance atau breakdown support.
@@ -3718,6 +3767,7 @@ def _get_cached_regime():
     _REGIME_CACHE["regime"] = regime_str
     _REGIME_CACHE["data"] = result
     _REGIME_CACHE["ts"] = now
+    _cache_save()
     return regime_str
 
 def _get_cached_regime_data():
@@ -3811,8 +3861,342 @@ def _journal_init_db():
     c.execute("CREATE INDEX IF NOT EXISTS idx_code ON signals(code)")
     c.execute("CREATE INDEX IF NOT EXISTS idx_outcome ON signals(outcome)")
     c.execute("CREATE INDEX IF NOT EXISTS idx_timestamp ON signals(timestamp)")
+    # ── Setup Memory table — simpan swing setup untuk re-entry alert ──
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS setup_memory (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL,
+            setup_type TEXT NOT NULL,
+            setup_name TEXT NOT NULL,
+            quality INTEGER,
+            signal TEXT,
+            price_at_detect REAL,
+            entry_zone_lo REAL,
+            entry_zone_hi REAL,
+            sl REAL,
+            tp1 REAL,
+            tp2 REAL,
+            rr REAL,
+            detected_date TEXT NOT NULL,
+            expires_date TEXT NOT NULL,
+            alerted_reentry INTEGER DEFAULT 0,
+            status TEXT DEFAULT 'active',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    c.execute("CREATE INDEX IF NOT EXISTS idx_sm_code ON setup_memory(code)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_sm_status ON setup_memory(status)")
     conn.commit()
     conn.close()
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SETUP MEMORY — simpan swing setup, alert saat harga kembali ke entry zone
+# ═══════════════════════════════════════════════════════════════════════════════
+SETUP_MEMORY_EXPIRY_DAYS = 10  # setup expired setelah 10 hari
+
+def setup_memory_save(r):
+    """Simpan swing setup yang terdeteksi ke database.
+    Dipanggil dari generate_signal() via breakout_alert_loop / !signal.
+    Skip jika setup yang sama sudah ada dan belum expired."""
+    sw = r.get("swing_setup")
+    if not sw:
+        return None
+    code = r.get("code", "").upper()
+    if not code:
+        return None
+
+    now = datetime.now(WIB)
+    detected = now.strftime("%Y-%m-%d")
+    expires = (now + timedelta(days=SETUP_MEMORY_EXPIRY_DAYS)).strftime("%Y-%m-%d")
+
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    c = conn.cursor()
+
+    # Skip jika setup yang sama untuk saham yang sama masih aktif
+    c.execute("""
+        SELECT id FROM setup_memory
+        WHERE code = ? AND setup_type = ? AND status = 'active'
+        AND expires_date >= ?
+    """, (code, sw.get("setup_type", ""), detected))
+    if c.fetchone():
+        conn.close()
+        return None
+
+    # Ambil SL/TP dari swing_build atau fallback dari r
+    sb = r.get("swing_build") or {}
+    sltp = sb.get("sltp", {})
+
+    c.execute("""
+        INSERT INTO setup_memory
+        (code, setup_type, setup_name, quality, signal, price_at_detect,
+         entry_zone_lo, entry_zone_hi, sl, tp1, tp2, rr,
+         detected_date, expires_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        code,
+        sw.get("setup_type", ""),
+        sw.get("setup_name", ""),
+        sw.get("quality", 0),
+        r.get("signal", ""),
+        r.get("price", 0),
+        sw.get("entry_zone_lo", r.get("best_entry", 0)),
+        sw.get("entry_zone_hi", r.get("best_entry_hi", 0)),
+        sltp.get("sl", r.get("sl", 0)),
+        sltp.get("tp1", r.get("tp1", 0)),
+        sltp.get("tp2", r.get("tp2", 0)),
+        sltp.get("rr", r.get("rr", 0)),
+        detected,
+        expires,
+    ))
+    row_id = c.lastrowid
+    conn.commit()
+    conn.close()
+    return row_id
+
+def setup_memory_check_reentry():
+    """Cek semua setup aktif: apakah harga saat ini sudah masuk entry zone?
+    Return list of dict untuk alert."""
+    now_str = datetime.now(WIB).strftime("%Y-%m-%d")
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+
+    # Ambil setup aktif yang belum expired dan belum pernah alert re-entry
+    c.execute("""
+        SELECT * FROM setup_memory
+        WHERE status = 'active'
+        AND alerted_reentry = 0
+        AND expires_date >= ?
+        AND detected_date < ?
+    """, (now_str, now_str))
+    # detected_date < now: hanya alert untuk setup SEBELUM hari ini
+    # (bukan setup yang baru terdeteksi hari ini)
+
+    rows = c.fetchall()
+    conn.close()
+
+    if not rows:
+        return []
+
+    results = []
+    for row in rows:
+        code = row["code"]
+        p = get_price(code)
+        if not p or not p["price"]:
+            continue
+        price = p["price"]
+        lo = row["entry_zone_lo"]
+        hi = row["entry_zone_hi"]
+
+        # Harga masuk entry zone? (antara lo dan hi, atau within 1% di bawah lo)
+        margin = lo * 0.01  # 1% toleransi di bawah entry zone
+        if (lo - margin) <= price <= hi:
+            # Validasi setup asli masih valid
+            setup_type = row["setup_type"]
+            setup_valid = True
+            invalid_reason = ""
+            try:
+                df = get_df(code, "6mo", "1d")
+                if df is not None and len(df) >= 30:
+                    close = df["Close"].squeeze()
+                    ema20  = _safe_float(close.ewm(span=20, adjust=False).mean().iloc[-1])
+                    ema50  = _safe_float(close.ewm(span=50, adjust=False).mean().iloc[-1])
+                    ema200 = _safe_float(close.ewm(span=200, adjust=False).mean().iloc[-1])
+                    st_t, _, _ = calc_supertrend(df)
+                    st_bull = int(st_t.iloc[-1]) == 1
+
+                    # Cek apakah kondisi dasar masih terjaga:
+                    # 1. EMA stack belum collapse total (minimal masih di atas EMA50)
+                    if price < ema50 * 0.97:  # 3% di bawah EMA50
+                        setup_valid = False
+                        invalid_reason = f"Harga jauh di bawah EMA50 ({ema50:,.0f})"
+                    # 2. Supertrend belum flip ke bear (kecuali setup yg memang reversal)
+                    if not st_bull and "Reversal" not in setup_type and "Recovery" not in setup_type:
+                        setup_valid = False
+                        invalid_reason = "Supertrend sudah flip ke BEAR"
+                    # 3. Harga sudah break SL — setup invalidated
+                    sl_price = row["sl"] or 0
+                    if sl_price > 0 and price < sl_price:
+                        setup_valid = False
+                        invalid_reason = f"Harga sudah di bawah SL ({sl_price:,.0f})"
+            except Exception:
+                pass  # kalau validasi gagal, anggap masih valid
+
+            if not setup_valid:
+                # Auto-close setup yang sudah invalid
+                try:
+                    conn2 = sqlite3.connect(JOURNAL_DB_PATH)
+                    c2 = conn2.cursor()
+                    c2.execute("UPDATE setup_memory SET status = 'invalidated' WHERE id = ?",
+                               (row["id"],))
+                    conn2.commit()
+                    conn2.close()
+                except Exception:
+                    pass
+                continue
+
+            results.append({
+                "id": row["id"],
+                "code": code,
+                "price": price,
+                "setup_type": setup_type,
+                "setup_name": row["setup_name"],
+                "quality": row["quality"],
+                "signal": row["signal"],
+                "price_at_detect": row["price_at_detect"],
+                "entry_zone_lo": lo,
+                "entry_zone_hi": hi,
+                "sl": row["sl"],
+                "tp1": row["tp1"],
+                "tp2": row["tp2"],
+                "rr": row["rr"],
+                "detected_date": row["detected_date"],
+                "expires_date": row["expires_date"],
+                "days_ago": (datetime.now(WIB) - datetime.strptime(row["detected_date"], "%Y-%m-%d").replace(tzinfo=WIB)).days,
+                "setup_still_valid": True,
+            })
+    return results
+
+def setup_memory_mark_alerted(row_id):
+    """Tandai setup sudah di-alert re-entry."""
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE setup_memory SET alerted_reentry = 1 WHERE id = ?", (row_id,))
+    conn.commit()
+    conn.close()
+
+def setup_memory_expire_old():
+    """Expire setup yang sudah lewat tanggal."""
+    now_str = datetime.now(WIB).strftime("%Y-%m-%d")
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE setup_memory SET status = 'expired' WHERE expires_date < ? AND status = 'active'",
+              (now_str,))
+    conn.commit()
+    conn.close()
+
+def setup_memory_get_active(code=None):
+    """Ambil semua setup aktif (opsional filter per kode)."""
+    now_str = datetime.now(WIB).strftime("%Y-%m-%d")
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    if code:
+        c.execute("""
+            SELECT * FROM setup_memory
+            WHERE code = ? AND status = 'active' AND expires_date >= ?
+            ORDER BY detected_date DESC
+        """, (code.upper(), now_str))
+    else:
+        c.execute("""
+            SELECT * FROM setup_memory
+            WHERE status = 'active' AND expires_date >= ?
+            ORDER BY quality DESC, detected_date DESC
+        """, (now_str,))
+    rows = c.fetchall()
+    conn.close()
+    return rows
+
+def setup_memory_close(code, reason="manual"):
+    """Close setup manual (cut loss, TP hit, dll). Return jumlah yang di-close."""
+    code = code.upper()
+    now_str = datetime.now(WIB).strftime("%Y-%m-%d")
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    c = conn.cursor()
+    c.execute("""
+        UPDATE setup_memory
+        SET status = 'closed', alerted_reentry = 1
+        WHERE code = ? AND status = 'active'
+    """, (code,))
+    count = c.rowcount
+    conn.commit()
+    conn.close()
+    return count
+
+def setup_memory_get_history(limit=20):
+    """Ambil history setup (aktif + closed + expired) untuk evaluasi."""
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("""
+        SELECT sm.*,
+            (SELECT price FROM (
+                SELECT entry_price as price FROM signals
+                WHERE code = sm.code
+                ORDER BY timestamp DESC LIMIT 1
+            )) as latest_signal_price
+        FROM setup_memory sm
+        ORDER BY detected_date DESC
+        LIMIT ?
+    """, (limit,))
+    rows = c.fetchall()
+    conn.close()
+    return rows
+
+def setup_memory_evaluate():
+    """Evaluasi semua setup: apakah TP atau SL tercapai?
+    Cek harga tertinggi & terendah sejak setup terdeteksi."""
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM setup_memory WHERE status IN ('active', 'expired')")
+    rows = c.fetchall()
+    conn.close()
+
+    results = []
+    for row in rows:
+        code = row["code"]
+        try:
+            df = get_df(code, "1mo", "1d")
+            if df is None or df.empty:
+                continue
+            # Filter hanya data setelah detected_date
+            detected = pd.Timestamp(row["detected_date"]).tz_localize(None)
+            mask = df.index >= detected
+            if mask.sum() == 0:
+                continue
+            subset = df[mask]
+            high_since = float(subset["High"].squeeze().max())
+            low_since  = float(subset["Low"].squeeze().min())
+            current    = float(subset["Close"].squeeze().iloc[-1])
+
+            tp1 = row["tp1"] or 0
+            sl  = row["sl"]  or 0
+            entry_lo = row["entry_zone_lo"] or 0
+
+            tp_hit = tp1 > 0 and high_since >= tp1
+            sl_hit = sl > 0 and low_since <= sl
+
+            if tp_hit and sl_hit:
+                # Keduanya kena — asumsi SL dulu jika low sebelum high
+                outcome = "SL HIT (lalu recover)"
+            elif tp_hit:
+                outcome = "TP1 HIT"
+            elif sl_hit:
+                outcome = "SL HIT"
+            else:
+                pnl = round((current - entry_lo) / entry_lo * 100, 1) if entry_lo > 0 else 0
+                outcome = f"Open ({pnl:+.1f}%)"
+
+            results.append({
+                "code": code,
+                "setup_name": row["setup_name"],
+                "quality": row["quality"],
+                "detected_date": row["detected_date"],
+                "status": row["status"],
+                "entry_lo": entry_lo,
+                "tp1": tp1,
+                "sl": sl,
+                "high_since": round(high_since, 0),
+                "low_since": round(low_since, 0),
+                "current": round(current, 0),
+                "tp_hit": tp_hit,
+                "sl_hit": sl_hit,
+                "outcome": outcome,
+            })
+        except Exception:
+            continue
+    return results
 
 def journal_insert_signal(r):
     """Insert sinyal ke SQLite, return row id. Hanya BUY (IDX long-only, no short)."""
@@ -9534,10 +9918,12 @@ async def build_closing_brief():
 async def on_ready():
     print(f"✅ SignalBot IDX v2.0.6 Online: {bot.user}")
     _journal_init_db()
+    _cache_load()  # restore cache dari restart sebelumnya
     auto_signal_loop.start()
     market_brief_loop.start()
     edu_loop.start()
     breakout_alert_loop.start()
+    reentry_alert_loop.start()
     journal_eval_loop.start()
     status_rotation.start()
     print(f"📋 Watchlist: {len(WATCHLIST_FLAT)} saham")
@@ -9805,6 +10191,12 @@ async def signal_cmd(ctx, code: str = "BBCA"):
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=signal_embed(r), view=SignalView(code.upper()))
     await log_signal_to_journal(r, bot)
+    # Simpan swing setup ke memory untuk re-entry alert
+    if r.get("swing_setup"):
+        try:
+            setup_memory_save(r)
+        except Exception:
+            pass
 
 @bot.command(name="chart")
 async def chart_cmd(ctx, code: str = "BBCA", period: str = "3mo"):
@@ -10619,6 +11011,300 @@ async def correlasi_cmd(ctx, sektor: str = None):
     e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str}")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
+
+# ── Backtest API wrapper (dipanggil dari dashboard) ──────────────────────────
+def run_backtest_json(code: str, period: str = "2y") -> dict | None:
+    """
+    Jalankan backtest Setup Engine dan return dict (JSON-safe).
+    Sama persis dengan logika !backtest, tanpa chart matplotlib.
+    """
+    if period not in ("1y", "2y", "3y"):
+        return None
+
+    df_full = get_df(code, period, "1d")
+    if df_full is None or len(df_full) < 100:
+        return None
+
+    close = df_full["Close"].squeeze()
+    high  = df_full["High"].squeeze()
+    low   = df_full["Low"].squeeze()
+    vol   = df_full["Volume"].squeeze()
+
+    rsi_s             = calc_rsi(close)
+    macd_l, macd_sg, macd_h = calc_macd(close)
+    ema20_s           = close.ewm(span=20,  adjust=False).mean()
+    ema50_s           = close.ewm(span=50,  adjust=False).mean()
+    ema100_s          = close.ewm(span=100, adjust=False).mean()
+    ema200_s          = close.ewm(span=200, adjust=False).mean()
+    atr_full          = calc_atr(df_full)
+    adx_full, _, _, _ = calc_adx(df_full)
+    st_full, st_sup_full, st_res_full = calc_supertrend(df_full)
+    psar_full, _      = calc_psar(df_full)
+    bb_u, bb_l, bb_m  = calc_bb(close)
+    _bb_w_pct_s       = ((bb_u - bb_l) / bb_m.replace(0, np.nan) * 100).fillna(0)
+    bb_w_avg_s        = _bb_w_pct_s.rolling(50, min_periods=10).mean()
+    mfi_full          = calc_mfi(df_full)
+    cmf_full          = calc_cmf(df_full)
+    vol_avg_s         = vol.rolling(20).mean()
+
+    results      = []
+    equity       = [100.0]
+    setup_stats  = {}
+    position     = None
+    hold_days    = 0
+    MAX_HOLD     = {"1y": 22, "2y": 30, "3y": 44}.get(period, 30)
+
+    warmup = min(200, len(df_full) - 30)
+    if warmup < 60:
+        return None
+
+    for i in range(warmup, len(df_full)):
+        px  = _safe_float(close.iloc[i])
+        h_v = _safe_float(high.iloc[i])
+        l_v = _safe_float(low.iloc[i])
+        dt  = str(df_full.index[i])[:10]
+        if px <= 0:
+            continue
+
+        if position is not None:
+            hold_days += 1
+            s = position
+            outcome = None; exit_price = None; exit_reason = None
+            ph = s["phase"]
+            if l_v <= s["sl"]:
+                if ph == 1:
+                    exit_price = s["sl"]; exit_reason = "hit SL"; outcome = "loss"
+                elif ph == 2:
+                    exit_price = s["entry"]; exit_reason = "breakeven exit"; outcome = "win"
+                else:
+                    exit_price = s["tp1"]; exit_reason = "lock TP1"; outcome = "win"
+            elif ph == 1 and h_v >= s["tp1"]:
+                s["phase"] = 2; s["sl"] = s["entry"]
+            elif ph == 2 and h_v >= s["tp2"]:
+                s["phase"] = 3; s["sl"] = s["tp1"]
+            elif hold_days >= MAX_HOLD:
+                exit_price = px; exit_reason = "max hold"
+                outcome = "win" if px >= s["entry"] else "loss"
+
+            if outcome is not None:
+                gain = round((exit_price - s["entry"]) / s["entry"] * 100, 2)
+                results.append({
+                    "outcome": outcome, "gain": gain,
+                    "entry": s["entry"], "exit": exit_price,
+                    "date_in": s["date"], "date_out": dt,
+                    "hold": hold_days, "exit_reason": exit_reason,
+                    "setup": s["setup"],
+                })
+                equity.append(equity[-1] * (1 + gain / 100))
+                st_key = s["setup"]
+                if st_key not in setup_stats:
+                    setup_stats[st_key] = {"wins":0,"losses":0,"gain_sum":0.0,"loss_sum":0.0}
+                if outcome == "win":
+                    setup_stats[st_key]["wins"] += 1
+                    setup_stats[st_key]["gain_sum"] += gain
+                else:
+                    setup_stats[st_key]["losses"] += 1
+                    setup_stats[st_key]["loss_sum"] += gain
+                position = None; hold_days = 0
+            continue
+
+        atr_v  = _safe_float(atr_full.iloc[i])
+        adx_v  = _safe_float(adx_full.iloc[i])
+        ema20  = _safe_float(ema20_s.iloc[i])
+        ema50  = _safe_float(ema50_s.iloc[i])
+        ema100 = _safe_float(ema100_s.iloc[i])
+        ema200 = _safe_float(ema200_s.iloc[i])
+        rsi_v  = _safe_float(rsi_s.iloc[i])
+        mhi_v  = _safe_float(macd_h.iloc[i])
+        st_b   = int(st_full.iloc[i]) == 1
+        st_line_v = round(_safe_float(st_sup_full.iloc[i]) if st_b
+                          else _safe_float(st_res_full.iloc[i]), 0)
+        psar_b = _safe_float(psar_full.iloc[i]) < px
+        bbu_v  = _safe_float(bb_u.iloc[i])
+        bbl_v  = _safe_float(bb_l.iloc[i])
+        mfi_v  = _safe_float(mfi_full.iloc[i])
+        cmf_v  = _safe_float(cmf_full.iloc[i])
+        vol_now = _safe_float(vol.iloc[i])
+        vol_avg = _safe_float(vol_avg_s.iloc[i]) \
+                  if not pd.isna(vol_avg_s.iloc[i]) else vol_now
+        if atr_v <= 0 or any(v != v for v in [atr_v, adx_v, ema200, rsi_v]):
+            continue
+        vol_ratio = vol_now / vol_avg if vol_avg > 0 else 1.0
+        bbm_v    = _safe_float(bb_m.iloc[i])
+        bb_w     = round((bbu_v - bbl_v) / bbm_v * 100, 2) if bbm_v > 0 else 0
+        bb_w_avg = _safe_float(bb_w_avg_s.iloc[i]) if not pd.isna(bb_w_avg_s.iloc[i]) else bb_w
+
+        if px < 50 or vol_avg < 500_000:
+            continue
+
+        df_slice = df_full.iloc[:i + 1]
+        try:
+            resist_l, support_l = find_sr_levels(df_slice)
+        except Exception:
+            resist_l, support_l = [], []
+        try:
+            ichi = calc_ichimoku(df_slice)
+        except Exception:
+            ichi = {}
+        try:
+            _rsi_sl = calc_rsi(df_slice["Close"].squeeze())
+            divergence = detect_rsi_divergence(df_slice["Close"].squeeze(), _rsi_sl)
+        except Exception:
+            divergence = ""
+        try:
+            candles_l = detect_candle_pattern(df_slice)
+        except Exception:
+            candles_l = []
+        candles_str = " ".join(candles_l) if candles_l else ""
+        strong_bull_candle = any(pn in candles_str
+            for pn in ["Hammer", "Bullish Engulfing", "Morning Star"])
+        strong_bear_candle = any(pn in candles_str
+            for pn in ["Shooting Star", "Bearish Engulfing", "Evening Star"])
+        try:
+            _tp = _classify_trend_profile(
+                df_slice, atr_v, adx_v, ema20, ema50, ema100, ema200, px)
+        except Exception:
+            _tp = {"state": "UNKNOWN"}
+        try:
+            _trend = _calc_trendiness_score(
+                df_slice, lookback=min(126, len(df_slice) - 1))
+        except Exception:
+            _trend = {"score": 50, "label": "MIXED", "avg_trend_len": None}
+
+        _swing_ctx = {
+            "code": code, "df": df_slice, "price": px, "atr": atr_v,
+            "ema20": ema20, "ema50": ema50, "ema100": ema100, "ema200": ema200,
+            "rsi": rsi_v, "macd_hist": mhi_v, "adx": adx_v,
+            "vol_ratio": vol_ratio, "avg_vol_20": vol_avg,
+            "support": support_l, "resist": resist_l,
+            "bb_upper": bbu_v, "bb_lower": bbl_v,
+            "bb_width": bb_w, "bb_width_avg": bb_w_avg,
+            "st_bull": st_b, "st_line": st_line_v,
+            "psar_bull": psar_b,
+            "mfi": mfi_v, "cmf": cmf_v,
+            "divergence": divergence, "candles": candles_l,
+            "strong_bull_candle": strong_bull_candle,
+            "strong_bear_candle": strong_bear_candle,
+            "mtf_data": {}, "regime": "UNKNOWN",
+            "ichi": ichi, "mf_5d": 0, "mf_20d": 0,
+            "trend_profile": _tp, "trendiness": _trend,
+            "_st_series": st_full.iloc[:i + 1],
+        }
+
+        try:
+            setup = detect_swing_setup(_swing_ctx)
+        except Exception:
+            setup = None
+        if not setup:
+            continue
+
+        entry      = setup.get("best_entry") or setup.get("entry_zone_lo") or px
+        sl         = setup.get("sl") or round(px - 1.5 * atr_v, 0)
+        tp1        = setup.get("tp1") or round(px + 1.5 * atr_v, 0)
+        tp2        = setup.get("tp2") or round(px + 3.0 * atr_v, 0)
+        setup_name = setup.get("setup_type", "Unknown")
+        if sl >= entry or tp1 <= entry:
+            continue
+        position = {
+            "entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2,
+            "date": dt, "setup": setup_name, "phase": 1,
+        }
+        hold_days = 0
+
+    # Tutup posisi terakhir jika masih open
+    if position is not None:
+        px = _safe_float(close.iloc[-1])
+        dt = str(df_full.index[-1])[:10]
+        gain = round((px - position["entry"]) / position["entry"] * 100, 2)
+        outcome = "win" if gain > 0 else "loss"
+        results.append({
+            "outcome": outcome, "gain": gain,
+            "entry": position["entry"], "exit": px,
+            "date_in": position["date"], "date_out": dt + " (open)",
+            "hold": hold_days, "exit_reason": "still open",
+            "setup": position["setup"],
+        })
+        equity.append(equity[-1] * (1 + gain / 100))
+        st_key = position["setup"]
+        if st_key not in setup_stats:
+            setup_stats[st_key] = {"wins":0,"losses":0,"gain_sum":0.0,"loss_sum":0.0}
+        if outcome == "win":
+            setup_stats[st_key]["wins"] += 1; setup_stats[st_key]["gain_sum"] += gain
+        else:
+            setup_stats[st_key]["losses"] += 1; setup_stats[st_key]["loss_sum"] += gain
+
+    if not results:
+        return None
+
+    # ── Statistik ────────────────────────────────────────────────
+    wins   = [r for r in results if r["outcome"] == "win"]
+    losses = [r for r in results if r["outcome"] == "loss"]
+    wr     = round(len(wins) / len(results) * 100, 1) if results else 0.0
+    avg_g  = round(sum(r["gain"] for r in wins) / len(wins), 2) if wins else 0.0
+    avg_l  = round(sum(r["gain"] for r in losses) / len(losses), 2) if losses else 0.0
+    exp    = round((wr / 100 * avg_g) + ((1 - wr / 100) * avg_l), 2)
+    pf     = round(abs(avg_g * len(wins)) / abs(avg_l * len(losses)), 2) \
+             if losses and avg_l != 0 else 999.0
+    avg_hold = round(sum(r["hold"] for r in results) / len(results), 1)
+
+    eq_final = 100.0
+    for r in results:
+        eq_final *= (1 + r["gain"] / 100)
+    total_return = round(eq_final - 100, 2)
+
+    peak_eq = 100.0; max_dd = 0.0; cur_eq = 100.0
+    for r in results:
+        cur_eq *= (1 + r["gain"] / 100)
+        if cur_eq > peak_eq: peak_eq = cur_eq
+        dd = (cur_eq - peak_eq) / peak_eq * 100
+        if dd < max_dd: max_dd = dd
+    max_dd = round(max_dd, 2)
+
+    max_win_streak = max_loss_streak = cur_streak = 0; last_out = None
+    for r in results:
+        if r["outcome"] == last_out:
+            cur_streak += 1
+        else:
+            cur_streak = 1; last_out = r["outcome"]
+        if last_out == "win": max_win_streak = max(max_win_streak, cur_streak)
+        else: max_loss_streak = max(max_loss_streak, cur_streak)
+
+    # Per-setup breakdown
+    setup_breakdown = []
+    for sname, ss in sorted(setup_stats.items(),
+                             key=lambda x: -(x[1]["wins"] + x[1]["losses"])):
+        total_s = ss["wins"] + ss["losses"]
+        wr_s = round(ss["wins"] / total_s * 100) if total_s else 0
+        ag_s = round(ss["gain_sum"] / ss["wins"], 1) if ss["wins"] else 0.0
+        al_s = round(ss["loss_sum"] / ss["losses"], 1) if ss["losses"] else 0.0
+        setup_breakdown.append({
+            "name": sname, "total": total_s, "wins": ss["wins"],
+            "losses": ss["losses"], "wr": wr_s,
+            "avg_gain": ag_s, "avg_loss": al_s,
+        })
+
+    return {
+        "code": code.upper(),
+        "period": period,
+        "total_trades": len(results),
+        "wins": len(wins),
+        "losses": len(losses),
+        "win_rate": wr,
+        "profit_factor": pf,
+        "avg_gain": avg_g,
+        "avg_loss": avg_l,
+        "expectancy": exp,
+        "total_return": total_return,
+        "max_drawdown": max_dd,
+        "avg_hold": avg_hold,
+        "max_hold": MAX_HOLD,
+        "max_win_streak": max_win_streak,
+        "max_loss_streak": max_loss_streak,
+        "equity": [round(e, 2) for e in equity],
+        "trades": results,
+        "setup_breakdown": setup_breakdown,
+    }
+
 
 @bot.command(name="backtest")
 async def backtest_cmd(ctx, code: str = "BBCA", period: str = "2y"):
@@ -12863,6 +13549,9 @@ async def auto_signal_loop():
     for r in top[:5]:
         await channel.send(embed=signal_embed(r), view=SignalView(r["code"]))
         await log_signal_to_journal(r, bot)
+        if r.get("swing_setup"):
+            try: setup_memory_save(r)
+            except Exception: pass
         await asyncio.sleep(1)
     if not top: await channel.send("🟡 Tidak ada sinyal BUY kuat saat ini.")
 
@@ -12949,6 +13638,12 @@ async def breakout_alert_loop():
                 continue
 
         _SWING_ALERTED[code] = {"date": today, "quality": quality, "signal": r["signal"]}
+        _cache_save()  # persist agar tidak hilang saat restart
+        # Simpan ke setup memory untuk re-entry alert nanti
+        try:
+            setup_memory_save(r)
+        except Exception as e:
+            print(f"[SETUP_MEMORY] save error {code}: {e}")
         found.append(r)
 
     if not found: return
@@ -12976,6 +13671,91 @@ async def breakout_alert_loop():
     for r in found[:5]:
         await channel.send(embed=signal_embed(r), view=SignalView(r["code"]))
         await asyncio.sleep(1)
+
+# ─── Setup Re-Entry Alert Loop ─────────────────────────────────────────────
+@tasks.loop(minutes=30)
+async def reentry_alert_loop():
+    """
+    Cek setiap 30 menit jam bursa: apakah ada saham yang harganya sudah
+    kembali ke entry zone dari swing setup sebelumnya.
+    Alert ke ALERT_CHANNEL sebagai "kesempatan kedua".
+    """
+    ch_id = ALERT_CHANNEL if ALERT_CHANNEL else SIGNAL_CHANNEL
+    if ch_id == 0: return
+    now = datetime.now(WIB)
+    if now.weekday() >= 5: return
+    if not (9 <= now.hour < 16): return
+    channel = bot.get_channel(ch_id)
+    if not channel: return
+
+    # Expire setup lama
+    try:
+        setup_memory_expire_old()
+    except Exception:
+        pass
+
+    # Cek re-entry
+    try:
+        hits = await asyncio.to_thread(setup_memory_check_reentry)
+    except Exception as e:
+        print(f"[RE-ENTRY] check error: {e}")
+        return
+
+    if not hits:
+        return
+
+    # Validasi: pastikan kondisi teknikal masih layak (RSI tidak oversold extreme, EMA200 masih OK)
+    valid_hits = []
+    for h in hits:
+        try:
+            r = await asyncio.to_thread(generate_signal, h["code"])
+            if r is None:
+                continue
+            # Tolak jika signal sekarang STRONG SELL atau SKIP
+            sig_now = r.get("signal", "")
+            if "STRONG SELL" in sig_now or "SKIP" in sig_now:
+                continue
+            h["current_signal"] = sig_now
+            h["current_rsi"] = r.get("rsi", 0)
+            h["current_score"] = r.get("score", 50)
+            valid_hits.append(h)
+        except Exception:
+            continue
+
+    if not valid_hits:
+        return
+
+    # Kirim alert
+    lines = []
+    for h in valid_hits[:8]:
+        days = h["days_ago"]
+        lines.append(
+            f"🔄 **{h['code']}** — Re-entry zona {h['setup_name']} (Q={h['quality']})\n"
+            f"   Setup {days} hari lalu di Rp {h['price_at_detect']:,.0f} → "
+            f"sekarang Rp {h['price']:,.0f}\n"
+            f"   Entry zone: Rp {h['entry_zone_lo']:,.0f} – {h['entry_zone_hi']:,.0f} | "
+            f"SL: Rp {h['sl']:,.0f} | TP1: Rp {h['tp1']:,.0f}\n"
+            f"   Signal saat ini: {h['current_signal']} | RSI: {h['current_rsi']}"
+        )
+
+    e = discord.Embed(
+        title=f"🔄 Re-Entry Alert — {len(valid_hits)} saham kembali ke entry zone",
+        description="\n\n".join(lines),
+        color=0x00b0ff,
+        timestamp=datetime.now())
+    e.set_footer(text="SignalBot IDX • Setup Memory • Bukan rekomendasi investasi")
+    await channel.send(embed=e)
+
+    # Tandai sudah di-alert
+    for h in valid_hits:
+        try:
+            setup_memory_mark_alerted(h["id"])
+        except Exception:
+            pass
+
+@reentry_alert_loop.before_loop
+async def _reentry_before():
+    await bot.wait_until_ready()
 
 # ─── Journal Eval Loop ──────────────────────────────────────────────────────
 @tasks.loop(minutes=1)
@@ -13110,6 +13890,180 @@ async def journal_cmd(ctx, code: str = None):
         )
 
     e.set_footer(text="SignalBot IDX \u00b7 Signal Journal")
+    await ctx.send(embed=e)
+
+# ─── Commands: Setup Memory / Re-Entry ────────────────────────────────────────
+@bot.command(name="reentry")
+async def reentry_cmd(ctx, arg: str = None, arg2: str = None):
+    """
+    !reentry              → Cek saham yg harganya sudah masuk entry zone
+    !reentry list         → Semua setup aktif tersimpan
+    !reentry [KODE]       → Setup memory untuk saham tertentu
+    !reentry close [KODE] → Tutup manual setup (sudah cut loss / TP)
+    !reentry history      → Riwayat semua setup (aktif, closed, expired)
+    !reentry eval         → Evaluasi: mana yg TP hit, SL hit, masih open
+    """
+    sub = (arg or "").lower()
+
+    # ── !reentry close [KODE] ─────────────────────────────────────────────
+    if sub == "close":
+        if not arg2:
+            await ctx.send("⚠️ Format: `!reentry close [KODE]`\nContoh: `!reentry close BBCA`")
+            return
+        code = arg2.upper()
+        count = await asyncio.to_thread(setup_memory_close, code)
+        if count:
+            await ctx.send(f"✅ {count} setup **{code}** ditutup manual.")
+        else:
+            await ctx.send(f"📭 Tidak ada setup aktif untuk **{code}**.")
+        return
+
+    # ── !reentry list ─────────────────────────────────────────────────────
+    if sub == "list":
+        rows = await asyncio.to_thread(setup_memory_get_active)
+        if not rows:
+            await ctx.send("📭 Tidak ada setup tersimpan yang masih aktif.")
+            return
+        lines = []
+        for r in rows[:20]:
+            days = (datetime.now(WIB) - datetime.strptime(r["detected_date"], "%Y-%m-%d").replace(tzinfo=WIB)).days
+            exp = r["expires_date"]
+            alert_icon = "✅" if r["alerted_reentry"] else "⏳"
+            lines.append(
+                f"{alert_icon} **{r['code']}** — {r['setup_name']} (Q={r['quality']})\n"
+                f"   {days}d lalu | Entry: Rp {r['entry_zone_lo']:,.0f}–{r['entry_zone_hi']:,.0f} | "
+                f"Exp: {exp}")
+        e = discord.Embed(
+            title=f"📋 Setup Memory — {len(rows)} aktif",
+            description="\n".join(lines),
+            color=0x00b0ff, timestamp=datetime.now())
+        e.set_footer(text="✅ = sudah re-entry alert | ⏳ = menunggu harga masuk zona | !reentry close [KODE] untuk tutup manual")
+        await ctx.send(embed=e)
+        return
+
+    # ── !reentry history ──────────────────────────────────────────────────
+    if sub == "history":
+        rows = await asyncio.to_thread(setup_memory_get_history, 20)
+        if not rows:
+            await ctx.send("📭 Belum ada history setup memory.")
+            return
+        lines = []
+        status_icon = {"active": "🟢", "closed": "⬜", "expired": "⏰", "invalidated": "❌"}
+        for r in rows:
+            icon = status_icon.get(r["status"], "❓")
+            lines.append(
+                f"{icon} **{r['code']}** — {r['setup_name']} (Q={r['quality']})\n"
+                f"   {r['detected_date']} | Entry: Rp {r['entry_zone_lo']:,.0f}–{r['entry_zone_hi']:,.0f} | "
+                f"Status: {r['status']}")
+        e = discord.Embed(
+            title=f"📜 Setup Memory History — {len(rows)} terbaru",
+            description="\n".join(lines),
+            color=0x78909c, timestamp=datetime.now())
+        e.set_footer(text="🟢 aktif | ⬜ closed manual | ⏰ expired | ❌ invalidated (kondisi berubah)")
+        await ctx.send(embed=e)
+        return
+
+    # ── !reentry eval ─────────────────────────────────────────────────────
+    if sub == "eval":
+        await ctx.message.add_reaction("⏳")
+        async with ctx.typing():
+            results = await asyncio.to_thread(setup_memory_evaluate)
+        await ctx.message.remove_reaction("⏳", bot.user)
+
+        if not results:
+            await ctx.send("📭 Belum ada setup untuk dievaluasi.")
+            return
+
+        tp_count = sum(1 for r in results if r["tp_hit"])
+        sl_count = sum(1 for r in results if r["sl_hit"] and not r["tp_hit"])
+        open_count = sum(1 for r in results if not r["tp_hit"] and not r["sl_hit"])
+        total = len(results)
+        wr = round(tp_count / total * 100, 1) if total > 0 else 0
+
+        lines = []
+        for r in results[:15]:
+            icon = "✅" if r["tp_hit"] else "❌" if r["sl_hit"] else "🔵"
+            lines.append(
+                f"{icon} **{r['code']}** — {r['setup_name']} (Q={r['quality']})\n"
+                f"   Entry: Rp {r['entry_lo']:,.0f} | Hi: {r['high_since']:,.0f} | "
+                f"Lo: {r['low_since']:,.0f} | Now: {r['current']:,.0f}\n"
+                f"   → {r['outcome']}")
+
+        desc = (
+            f"**Win Rate: {wr}%** ({tp_count} TP / {total} total)\n"
+            f"✅ TP hit: {tp_count} | ❌ SL hit: {sl_count} | 🔵 Open: {open_count}\n\n"
+            + "\n".join(lines)
+        )
+        e = discord.Embed(
+            title=f"📊 Setup Memory Evaluation — {total} setup",
+            description=desc,
+            color=0x00e676 if wr >= 50 else 0xff9800 if wr >= 30 else 0xf44336,
+            timestamp=datetime.now())
+        e.set_footer(text="SignalBot IDX • Evaluasi otomatis berdasarkan harga setelah setup terdeteksi")
+        await ctx.send(embed=e)
+        return
+
+    # ── !reentry [KODE] ──────────────────────────────────────────────────
+    if arg and sub not in ("list", "close", "history", "eval"):
+        code = arg.upper()
+        rows = await asyncio.to_thread(setup_memory_get_active, code)
+        p = await asyncio.to_thread(get_price, code)
+        price = p["price"] if p else 0
+        if not rows:
+            await ctx.send(f"📭 Tidak ada setup tersimpan untuk **{code}**.\n"
+                           f"Gunakan `!reentry history` untuk lihat yang sudah expired.")
+            return
+        lines = []
+        for r in rows:
+            days = (datetime.now(WIB) - datetime.strptime(r["detected_date"], "%Y-%m-%d").replace(tzinfo=WIB)).days
+            lo, hi = r["entry_zone_lo"], r["entry_zone_hi"]
+            in_zone = lo * 0.99 <= price <= hi if price else False
+            zone_icon = "🟢 DI ZONA ENTRY!" if in_zone else "⏳ Di luar zona"
+            lines.append(
+                f"**{r['setup_name']}** (Q={r['quality']}) — {days} hari lalu\n"
+                f"   Harga saat detect: Rp {r['price_at_detect']:,.0f}\n"
+                f"   Entry zone: Rp {lo:,.0f} – {hi:,.0f}\n"
+                f"   SL: Rp {r['sl']:,.0f} | TP1: Rp {r['tp1']:,.0f} | R:R 1:{r['rr']}\n"
+                f"   Harga sekarang: Rp {price:,.0f} → {zone_icon}")
+        e = discord.Embed(
+            title=f"🔄 Setup Memory — {code}",
+            description="\n\n".join(lines),
+            color=0x00e676 if any(r["entry_zone_lo"] * 0.99 <= price <= r["entry_zone_hi"] for r in rows if price) else 0x00b0ff,
+            timestamp=datetime.now())
+        e.set_footer(text="SignalBot IDX • Setup Memory • !reentry close " + code + " untuk tutup manual")
+        await ctx.send(embed=e)
+        return
+
+    # ── Default: cek re-entry sekarang ────────────────────────────────────
+    await ctx.message.add_reaction("⏳")
+    async with ctx.typing():
+        hits = await asyncio.to_thread(setup_memory_check_reentry)
+    await ctx.message.remove_reaction("⏳", bot.user)
+
+    if not hits:
+        await ctx.send(
+            "📭 Tidak ada saham yang saat ini berada di zona entry dari setup sebelumnya.\n"
+            "**Sub-command:**\n"
+            "`!reentry list` — Semua setup aktif\n"
+            "`!reentry history` — Riwayat setup\n"
+            "`!reentry eval` — Evaluasi win rate\n"
+            "`!reentry close [KODE]` — Tutup manual\n"
+            "`!reentry [KODE]` — Cek per saham")
+        return
+
+    lines = []
+    for h in hits[:10]:
+        lines.append(
+            f"🔄 **{h['code']}** — {h['setup_name']} (Q={h['quality']})\n"
+            f"   Setup {h['days_ago']} hari lalu di Rp {h['price_at_detect']:,.0f} → "
+            f"sekarang Rp {h['price']:,.0f}\n"
+            f"   Entry zone: Rp {h['entry_zone_lo']:,.0f} – {h['entry_zone_hi']:,.0f}\n"
+            f"   SL: Rp {h['sl']:,.0f} | TP1: Rp {h['tp1']:,.0f} | R:R 1:{h['rr']}")
+    e = discord.Embed(
+        title=f"🔄 Re-Entry — {len(hits)} saham di zona entry",
+        description="\n\n".join(lines),
+        color=0x00e676, timestamp=datetime.now())
+    e.set_footer(text="SignalBot IDX • Setup masih valid secara teknikal • Bukan rekomendasi investasi")
     await ctx.send(embed=e)
 
 @bot.event
