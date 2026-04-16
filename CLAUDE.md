@@ -2,16 +2,22 @@
 
 ## Project Overview
 
-**SignalBot IDX** is a Discord bot for Indonesian stock market (BEI/IDX) analysis. It provides technical analysis, fundamental analysis, market monitoring, news aggregation, and financial education via Discord commands and automated broadcasts. It also ships a web dashboard (FastAPI) that consumes the same analysis engine.
+**SignalBot IDX** is a multi-platform bot for Indonesian stock market (BEI/IDX) analysis. It provides technical analysis, fundamental analysis, market monitoring, news aggregation, and financial education. Satu analysis engine (`core/`) dikonsumsi oleh 3 interface:
 
+- **Discord bot** (`bot.py`) — 37 commands, Discord embeds + UI buttons, scheduled broadcasts
+- **Web dashboard** (`dashboard/`) — FastAPI + lightweight-charts, akses via browser
+- **Telegram bot** (`telegram_bot/`) — 10 commands MVP, inline keyboards, target trader pemula
+
+Karakteristik:
 - Tracks **60+ stocks** across 9 sectors
-- Modular architecture: `core/` (analysis engine) + `bot.py` (Discord) + `dashboard/` (web)
+- Modular architecture: `core/` (analysis) + 3 interface layers
 - Targets Indonesian retail investors; UI text is in **Indonesian**
 
 ## Tech Stack
 
 - **Language**: Python 3.10+
 - **Discord**: discord.py 2.3.0+
+- **Telegram**: python-telegram-bot 21.0+ (async, long-polling)
 - **Web**: FastAPI + uvicorn + Jinja2 + lightweight-charts (frontend)
 - **Data**: yfinance (OHLCV, delayed ~15 min), pandas, numpy
 - **Charts**: mplfinance, matplotlib
@@ -42,11 +48,22 @@ signalbot-idx/
 │   ├── server.py               # API endpoints — import langsung dari core/
 │   ├── static/ (app.js, style.css)
 │   └── templates/index.html
+├── telegram_bot/               # Telegram interface (MVP, 10 commands)
+│   ├── __init__.py
+│   ├── config.py               # Load TELEGRAM_TOKEN dari .env
+│   ├── formatting.py           # MarkdownV2 formatters + signal message
+│   ├── keyboards.py            # Inline keyboard builders
+│   ├── main.py                 # Entry point — python -m telegram_bot.main
+│   └── handlers/
+│       ├── basic.py            # /start, /help, /ping
+│       ├── signal.py           # /signal, /chart, /price, /ihsg
+│       ├── market.py           # /regime, /scan
+│       └── fundamental.py      # /fa, /news
 ├── data/                       # SQLite DB + cache
 │   ├── signals.db
 │   └── cache.json
 ├── requirements.txt
-├── .env                        # Discord token + channel IDs (not committed)
+├── .env                        # DISCORD_TOKEN + TELEGRAM_TOKEN + channel IDs (not committed)
 ├── .env.example
 ├── README.md
 └── venv/
@@ -61,13 +78,18 @@ pip install -r requirements.txt
 
 # Configure
 cp .env.example .env
-# Edit .env: DISCORD_TOKEN, SIGNAL_CHANNEL_ID, BRIEF_CHANNEL_ID, EDU_CHANNEL_ID, ALERT_CHANNEL_ID
+# Edit .env with the tokens you need:
+#   DISCORD_TOKEN, SIGNAL_CHANNEL_ID, BRIEF_CHANNEL_ID, EDU_CHANNEL_ID, ALERT_CHANNEL_ID  (untuk Discord)
+#   TELEGRAM_TOKEN                                                                        (untuk Telegram — dapat dari @BotFather)
 
 # Run Discord bot
 python bot.py
 
 # Run dashboard (from root, NOT from inside dashboard/)
 uvicorn dashboard.server:app --reload --host 127.0.0.1 --port 8000
+
+# Run Telegram bot (from root)
+python -m telegram_bot.main
 ```
 
 ## Architecture
@@ -75,23 +97,23 @@ uvicorn dashboard.server:app --reload --host 127.0.0.1 --port 8000
 ### Layered Design
 
 ```
-┌─────────────┐       ┌──────────────────┐
-│  bot.py     │       │  dashboard/      │
-│  (Discord)  │       │  server.py       │
-│             │       │  (Web API)       │
-└──────┬──────┘       └────────┬─────────┘
-       │                       │
-       └───────────┬───────────┘
-                   │
-                   ▼
-          ┌──────────────────┐
-          │   core/          │
-          │   (Analysis      │
-          │    Engine)       │
-          └──────────────────┘
+┌─────────────┐    ┌──────────────────┐    ┌─────────────────┐
+│  bot.py     │    │  dashboard/      │    │  telegram_bot/  │
+│  (Discord)  │    │  server.py       │    │  main.py        │
+│             │    │  (Web API)       │    │  (Telegram)     │
+└──────┬──────┘    └────────┬─────────┘    └────────┬────────┘
+       │                    │                       │
+       └─────────────┬──────┴───────────────────────┘
+                     │
+                     ▼
+            ┌──────────────────┐
+            │   core/          │
+            │   (Analysis      │
+            │    Engine)       │
+            └──────────────────┘
 ```
 
-Both `bot.py` and `dashboard/server.py` import analysis functions **directly from `core/`**. No duplicate logic. Adding a new interface (e.g. Telegram bot) follows the same pattern.
+Semua 3 interface (`bot.py`, `dashboard/server.py`, `telegram_bot/main.py`) import fungsi analisis **langsung dari `core/`**. Satu source of truth, tidak ada duplikasi logika. Pola ini memudahkan tambah interface baru (mobile app, WhatsApp, dll).
 
 ### Dependency Flow (within core/)
 
@@ -130,6 +152,31 @@ patterns             market
 | 6 `@tasks.loop` background tasks | `auto_signal_loop`, `market_brief_loop`, `edu_loop`, `breakout_alert_loop`, `reentry_alert_loop`, `journal_eval_loop` |
 | Event handlers | `on_ready`, `on_command_error`, `status_rotation` |
 | Discord-specific journal | `log_signal_to_journal`, `_build_outcome_embed`, `evaluate_pending_signals` |
+
+### telegram_bot/ Structure (Telegram Layer)
+
+Modular (tidak single-file seperti bot.py), target scope MVP: 10 commands + inline keyboards.
+
+| File | Description |
+|------|-------------|
+| `config.py` | Load `TELEGRAM_TOKEN` dari `.env` + validate (exit kalau kosong) |
+| `formatting.py` | MarkdownV2 formatters — signal message, price, regime, scan, FA, news. Semua text di-escape pakai regex (helper `esc()`). Style: **ramah pemula** dengan label seperti "Target 1: Rp X (naik Y%)" |
+| `keyboards.py` | 5 inline keyboard builders: `signal_keyboard`, `chart_period_keyboard`, `scan_sektor_keyboard`, `news_source_keyboard`, `help_keyboard` |
+| `main.py` | Entry point — build `Application`, register 11 command handlers + 8 callback handlers, run `app.run_polling()` |
+| `handlers/basic.py` | `/start`, `/help`, `/ping` + `callback_help` (tombol kategori help) |
+| `handlers/signal.py` | `/signal`, `/chart`, `/price`, `/ihsg` + callbacks (`signal`, `chart`, `detail`, `sr`) |
+| `handlers/market.py` | `/regime`, `/scan` + `callback_scan` (tombol sektor) |
+| `handlers/fundamental.py` | `/fa`, `/news` + callbacks (`fa`, `news`) |
+
+**Commands MVP (10):**
+- Basic: `/start`, `/help`, `/ping`
+- Analisis: `/signal`, `/chart`, `/price`, `/ihsg`, `/fa`
+- Market: `/regime`, `/scan`
+- News: `/news`
+
+**Callback query pattern:** `action:param[:param2]` (e.g. `chart:BBCA:3mo`, `scan:Perbankan`, `fa:BBCA`)
+
+**Belum ada (Phase 2 planned):** `/backtest`, `/swing`, `/pattern`, `/compare`, `/sizing`, `/trail`, `/dividend`, `/edu`, `/kamus`, `/fascan`, background broadcast loops, personal alerts, user watchlist.
 
 ## Key Design Patterns
 
@@ -183,9 +230,10 @@ patterns             market
 
 ## Important Notes
 
-- **Modular architecture** — `core/` is Discord-agnostic. Future interfaces (Telegram, mobile) should import from `core/` directly, not via `bot.py`
+- **Modular architecture** — `core/` is platform-agnostic (no Discord, no Telegram, no FastAPI deps). Future interfaces (mobile app, WhatsApp, LINE) should import from `core/` directly, mengikuti pola `bot.py`, `dashboard/server.py`, dan `telegram_bot/`
 - **Educational purpose only** — bot includes disclaimer: not official investment advice
 - **Data is delayed ~15 min** (yfinance free tier)
 - All user-facing text and embeds are in **Indonesian (Bahasa Indonesia)**
-- When modifying analysis logic: edit in `core/`, both `bot.py` and `dashboard/server.py` automatically benefit
-- When modifying Discord UI: edit in `bot.py`. Do not put Discord-specific code in `core/`
+- When modifying analysis logic: edit in `core/`, **all 3 interfaces** (Discord, dashboard, Telegram) automatically benefit
+- When modifying interface-specific UI: edit di folder interface-nya (`bot.py`, `dashboard/`, atau `telegram_bot/`). Jangan taruh code platform-specific di `core/`
+- **Telegram MarkdownV2 escaping**: karakter `_*[]()~`> #+-=|{}.!` WAJIB di-escape pakai `\`. Pakai helper `esc()` dari `telegram_bot/formatting.py`. Kalau pesan error dengan "can't find end of italic entity", biasanya ada `~` atau `_` yang belum di-escape
