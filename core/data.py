@@ -7,7 +7,7 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 import feedparser
-from datetime import datetime
+from datetime import datetime, timedelta
 from core.config import WIB, ALL_IDX_STOCKS
 
 # ═══════════════════════════════════════════════════════════════════════════════

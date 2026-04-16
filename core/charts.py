@@ -7,10 +7,12 @@ Fungsi utama:
   Supertrend + Volume + RSI + MACD (mplfinance). Return buf.
 """
 import io
+from datetime import datetime, timedelta
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
+import matplotlib.patches as mpatches
 import mplfinance as mpf
 
 from core.data import _safe_float, get_df, get_price
@@ -20,6 +22,30 @@ from core.indicators import (
 )
 from core.patterns import detect_chart_patterns, _annotate_patterns_on_ax
 from core.market import _get_cached_regime
+
+
+def _lazy_generate_signal(code):
+    """Lazy import untuk hindari circular import.
+    generate_signal() dipanggil oleh generate_full_chart() untuk dapat SL/TP levels.
+    """
+    from core.signal_engine import generate_signal
+    return generate_signal(code)
+
+
+# Alias supaya existing code di generate_full_chart yang panggil generate_signal() tetap jalan
+generate_signal = _lazy_generate_signal
+
+
+def _fmt_rupiah_short(val):
+    """Format Rupiah singkat: jt / M / T."""
+    if val is None:
+        return "0"
+    sign = "+" if val > 0 else ""
+    av = abs(val)
+    if av >= 1e12:   return f"{sign}{val/1e12:.1f}T"
+    if av >= 1e9:    return f"{sign}{val/1e9:.1f}M"
+    if av >= 1e6:    return f"{sign}{val/1e6:.1f}jt"
+    return f"{sign}{val:,.0f}"
 
 def generate_full_chart(code, period="6mo"):
     """Chart decision-ready: 3 panel (Price/Volume/RSI) dengan level Entry/SL/TP menonjol."""
