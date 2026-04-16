@@ -7,11 +7,20 @@ import os, sys, time, asyncio
 from pathlib import Path
 from typing import Optional
 
-# Import fungsi langsung dari bot.py (aman karena bot.py pakai if __name__=="__main__")
+# Import langsung dari core/ modules (refactor Apr 2026 — tidak lagi via bot.py)
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
-import bot as _bot  # noqa: E402 — import setelah sys.path
+from core.config import WIB, WATCHLIST, WATCHLIST_FLAT  # noqa: E402
+from core.data import (  # noqa: E402
+    get_df, _flatten_yf, get_macro,
+    get_global_news, get_indonesia_news,
+)
+from core.market import get_market_regime  # noqa: E402
+from core.signal_engine import generate_signal  # noqa: E402
+from core.fundamental import get_fundamental, analyze_fundamental  # noqa: E402
+from core.journal import setup_memory_get_active  # noqa: E402
+from core.backtest import run_backtest_json  # noqa: E402
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -21,10 +30,6 @@ import uvicorn
 import yfinance as yf
 import pandas as pd
 from datetime import datetime
-
-WIB = _bot.WIB
-WATCHLIST = _bot.WATCHLIST
-WATCHLIST_FLAT = _bot.WATCHLIST_FLAT
 
 # ── Cache ─────────────────────────────────────────────────────────────────────
 _cache: dict = {}
@@ -94,7 +99,7 @@ def get_signal_from_bot(code: str) -> Optional[dict]:
         return cached
 
     try:
-        r = _bot.generate_signal(code)
+        r = generate_signal(code)
         if r is None:
             return None
 
@@ -149,7 +154,7 @@ def get_macro_data() -> dict:
     cached = _cache_get("macro")
     if cached:
         return cached
-    data = _bot.get_macro()
+    data = get_macro()
     _cache_set("macro", data)
     return data
 
@@ -157,7 +162,7 @@ def get_regime_data() -> Optional[dict]:
     cached = _cache_get("regime")
     if cached:
         return cached
-    data = _bot.get_market_regime()
+    data = get_market_regime()
     if data:
         # simplify untuk JSON response
         result = {
@@ -253,7 +258,7 @@ async def api_prices():
 async def api_detail(code: str):
     """Full signal detail — sama persis dengan !signal di Discord."""
     loop = asyncio.get_running_loop()
-    r = await loop.run_in_executor(None, _bot.generate_signal, code.upper())
+    r = await loop.run_in_executor(None, generate_signal, code.upper())
     if not r:
         return JSONResponse({"error": f"Data tidak tersedia untuk {code}"}, status_code=404)
 
@@ -311,10 +316,10 @@ async def api_detail(code: str):
 async def api_chart_data(code: str, period: str = "6mo"):
     """OHLCV data untuk candlestick chart (lightweight-charts format)."""
     def _get_ohlcv():
-        df = _bot.get_df(code.upper(), period, "1d")
+        df = get_df(code.upper(), period, "1d")
         if df is None or df.empty:
             return []
-        df = _bot._flatten_yf(df)
+        df = _flatten_yf(df)
         result = []
         for idx, row in df.iterrows():
             ts = int(idx.timestamp())
@@ -354,7 +359,7 @@ async def api_news(source: str = "all"):
         results = []
         if source in ("all", "global"):
             try:
-                items = _bot.get_global_news(max_items=8)
+                items = get_global_news(max_items=8)
                 for item in items:
                     results.append({
                         "title": item.get("title", ""),
@@ -366,7 +371,7 @@ async def api_news(source: str = "all"):
                 pass
         if source in ("all", "id"):
             try:
-                items = _bot.get_indonesia_news(max_items=8)
+                items = get_indonesia_news(max_items=8)
                 for item in items:
                     results.append({
                         "title": item.get("title", ""),
@@ -392,10 +397,10 @@ async def api_fundamental(code: str):
         return JSONResponse(cached)
 
     def _get_fa():
-        raw = _bot.get_fundamental(code.upper())
+        raw = get_fundamental(code.upper())
         if not raw:
             return None
-        analysis = _bot.analyze_fundamental(raw)
+        analysis = analyze_fundamental(raw)
         raw["fa_score"] = analysis.get("score", 0)
         raw["fa_details"] = analysis.get("details", {})
         return raw
@@ -412,7 +417,7 @@ async def api_setup_memory():
     """Setup memory aktif — untuk re-entry zone di dashboard."""
     try:
         rows = await asyncio.get_running_loop().run_in_executor(
-            None, _bot.setup_memory_get_active)
+            None, setup_memory_get_active)
         results = []
         for r in rows:
             results.append({
@@ -448,7 +453,7 @@ async def api_backtest(code: str, period: str = "2y"):
         return JSONResponse(cached)
 
     loop = asyncio.get_running_loop()
-    data = await loop.run_in_executor(None, _bot.run_backtest_json, code.upper(), period)
+    data = await loop.run_in_executor(None, run_backtest_json, code.upper(), period)
     if not data:
         return JSONResponse(
             {"error": f"Tidak cukup data/sinyal untuk backtest {code.upper()} ({period})"},
