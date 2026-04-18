@@ -1,6 +1,6 @@
-# 🤖 SignalBot IDX v2.1.0
+# 🤖 Orion v2.1.0
 
-> Multi-platform bot (Discord + Web + Telegram) untuk analisis teknikal & fundamental saham Bursa Efek Indonesia (BEI/IDX).
+> Multi-platform bot (Discord + Web + Telegram) untuk analisis teknikal & fundamental saham Bursa Efek Indonesia (BEI/IDX). Sebelumnya dikenal sebagai SignalBot IDX.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
 ![discord.py](https://img.shields.io/badge/discord.py-2.3+-5865F2?style=flat&logo=discord&logoColor=white)
@@ -248,7 +248,7 @@ signalbot-idx/
 
 ---
 
-## 🆕 Changelog v2.1.0
+## 🆕 Changelog v2.1.0 (Orion)
 
 - ✨ **Telegram bot MVP** — 10 commands + inline keyboards untuk trader pemula
 - 🏗 **Refactor modular** — pecah `bot.py` 14k baris ke `core/` + 3 interface layer

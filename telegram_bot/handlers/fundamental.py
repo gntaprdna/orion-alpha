@@ -42,7 +42,7 @@ async def cmd_fa(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "• Scoring fundamental 0\\-100\n"
             "• P/E, P/B, ROE, Graham Number\n"
             "• /signal unlimited \\+ /chart\n\n"
-            "👉 Ketik /upgrade \\(Rp 39\\.000/bulan\\)",
+            "👉 Ketik /upgrade \\(Rp 49\\.000/bulan\\)",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return

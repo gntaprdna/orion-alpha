@@ -18,13 +18,14 @@ def signal_keyboard(code: str) -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton("📈 Chart", callback_data=f"chart:{code}:3mo"),
             InlineKeyboardButton("🎯 S/R", callback_data=f"sr:{code}"),
+            InlineKeyboardButton("⚡ Swing", callback_data=f"swing:{code}"),
         ],
         [
             InlineKeyboardButton("💰 Fundamental", callback_data=f"fa:{code}"),
-            InlineKeyboardButton("🔍 Detail Teknikal", callback_data=f"detail:{code}"),
+            InlineKeyboardButton("🔍 Detail", callback_data=f"detail:{code}"),
         ],
         [
-            InlineKeyboardButton("📰 Berita Emiten", callback_data=f"news:{code}"),
+            InlineKeyboardButton("📰 Berita", callback_data=f"news:{code}"),
         ],
     ]
     return InlineKeyboardMarkup(rows)
@@ -100,9 +101,10 @@ def help_keyboard() -> InlineKeyboardMarkup:
         ],
         [
             InlineKeyboardButton("🔍 Screener", callback_data="help:screener"),
-            InlineKeyboardButton("📰 Berita", callback_data="help:news"),
+            InlineKeyboardButton("📰 Berita & Edu", callback_data="help:news"),
         ],
         [
+            InlineKeyboardButton("💎 Paket & Harga", callback_data="help:premium"),
             InlineKeyboardButton("🏠 Home", callback_data="help:home"),
         ],
     ]

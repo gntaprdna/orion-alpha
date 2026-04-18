@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SignalBot IDX — Web Dashboard (FastAPI)
+Orion — Web Dashboard (FastAPI)
 Jalankan: uvicorn dashboard.server:app --host 127.0.0.1 --port 8000 --reload
 """
 import os, sys, time, asyncio
@@ -183,7 +183,7 @@ def get_regime_data() -> Optional[dict]:
     return None
 
 # ── FastAPI App ───────────────────────────────────────────────────────────────
-app = FastAPI(title="SignalBot IDX Dashboard")
+app = FastAPI(title="Orion Dashboard")
 
 BASE_DIR = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")

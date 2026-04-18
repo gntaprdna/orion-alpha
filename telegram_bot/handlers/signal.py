@@ -15,7 +15,7 @@ from core import saas
 
 from telegram_bot.formatting import (
     format_signal_simple, format_signal_detail, format_price,
-    format_ihsg, esc, fmt_rupiah, fmt_pct, trend_arrow,
+    format_ihsg, esc, fmt_rupiah, fmt_pct, fmt_num, trend_arrow,
 )
 from telegram_bot.keyboards import signal_keyboard, chart_period_keyboard
 
@@ -114,7 +114,7 @@ async def cmd_chart(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "• /chart candlestick \\+ Entry/SL/TP\n"
             "• /signal unlimited\n"
             "• /fa fundamental analysis\n\n"
-            "👉 Ketik /upgrade \\(Rp 39\\.000/bulan\\)",
+            "👉 Ketik /upgrade \\(Rp 49\\.000/bulan\\)",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return
@@ -400,6 +400,96 @@ async def callback_detail(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = format_signal_detail(r)
     await query.message.reply_text(
         msg,
+        parse_mode=ParseMode.MARKDOWN_V2,
+        reply_markup=signal_keyboard(code),
+    )
+
+
+async def callback_swing(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Handle 'swing:CODE' callback — show swing setup from signal keyboard."""
+    query = update.callback_query
+    uid   = query.from_user.id if query.from_user else 0
+    saas.ensure_user(uid, getattr(query.from_user, "username", "") or "")
+
+    if not saas.can_use_swing(uid):
+        await query.answer("🔒 /swing untuk Starter+. Ketik /upgrade", show_alert=True)
+        return
+
+    await query.answer("Menganalisis swing setup...")
+    parts = query.data.split(":")
+    code = parts[1].upper() if len(parts) > 1 else ""
+
+    await query.message.chat.send_action("typing")
+    loop = asyncio.get_event_loop()
+    r = await loop.run_in_executor(None, generate_signal, code)
+
+    if r is None:
+        await query.message.reply_text(
+            f"❌ Data tidak tersedia untuk *{esc(code)}*\\.",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        return
+
+    setup       = r.get("swing_setup")
+    swing_build = r.get("swing_build")
+    price       = r.get("price", 0)
+
+    lines = [f"*⚡ Swing Setup — {esc(code)}*", ""]
+    lines.append(f"💰 Harga: Rp {fmt_rupiah(price)}")
+    lines.append("")
+
+    if setup:
+        setup_name = setup.get("setup_type", "").replace("_", " ").title()
+        quality    = setup.get("quality", 0)
+        direction  = setup.get("direction", "")
+        _holding   = setup.get("holding_days", "?")
+        holding_str = f"{_holding[0]}–{_holding[1]}" if isinstance(_holding, tuple) else str(_holding)
+        dir_emoji  = "🟢" if direction == "bullish" else "🔴"
+
+        if quality >= 75:   q_label = "Tinggi"
+        elif quality >= 55: q_label = "Sedang"
+        else:               q_label = "Rendah"
+
+        sltp  = swing_build.get("sltp", {}) if swing_build else {}
+        entry = sltp.get("entry") or setup.get("entry", 0)
+        sl    = sltp.get("sl", 0)
+        tp1   = sltp.get("tp1", 0)
+        tp2   = sltp.get("tp2", 0)
+        rr    = sltp.get("rr", "?")
+
+        lines.append(f"*{dir_emoji} {esc(setup_name)}*")
+        lines.append(f"📊 Kualitas: *{quality}/100* \\({esc(q_label)}\\)")
+        lines.append(f"⏱ Estimasi hold: {esc(holding_str)} hari")
+
+        if entry and sl and tp1:
+            lines.append("")
+            lines.append("*🎯 Level Trading:*")
+            lines.append(f"  🔵 Entry:  Rp {fmt_rupiah(entry)}")
+            tp1_pct = (tp1 - entry) / entry * 100 if entry else 0
+            lines.append(f"  ✅ TP1:   Rp {fmt_rupiah(tp1)} \\(\\+{fmt_num(tp1_pct, 1)}%\\)")
+            if tp2:
+                tp2_pct = (tp2 - entry) / entry * 100 if entry else 0
+                lines.append(f"  ✅ TP2:   Rp {fmt_rupiah(tp2)} \\(\\+{fmt_num(tp2_pct, 1)}%\\)")
+            sl_pct = (entry - sl) / entry * 100 if entry else 0
+            lines.append(f"  🛑 SL:    Rp {fmt_rupiah(sl)} \\(\\-{fmt_num(sl_pct, 1)}%\\)")
+            if rr:
+                lines.append(f"  ⚖️ R:R   1:{esc(str(rr))}")
+
+        checklist = setup.get("checklist", [])
+        if checklist:
+            lines.append("")
+            lines.append("*✅ Konfirmasi:*")
+            for item in checklist[:5]:
+                lines.append(f"  • {esc(str(item))}")
+    else:
+        lines.append("_Tidak ada swing setup terdeteksi saat ini\\._")
+        lines.append("_Coba saat ada momentum atau volume spike\\._")
+
+    lines.append("")
+    lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
+
+    await query.message.reply_text(
+        "\n".join(lines),
         parse_mode=ParseMode.MARKDOWN_V2,
         reply_markup=signal_keyboard(code),
     )

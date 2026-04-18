@@ -1,4 +1,4 @@
-"""SignalBot IDX — Telegram Bot
+"""Orion — Telegram Bot
 
 Telegram interface yang panggil core/ modules (sama seperti Discord bot).
 """

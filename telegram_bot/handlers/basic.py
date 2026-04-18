@@ -26,26 +26,29 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = f"""👋 Halo *{esc(name)}*\\!
 
 Selamat datang di *{esc(BOT_NAME)}* 📊
-Bot analisis saham Indonesia \\(IDX/BEI\\) untuk trader pemula hingga berpengalaman\\.
+Bot analisis saham IDX untuk trader Indonesia — dari pemula sampai yang sudah berpengalaman\\.
 
-*🚀 Mulai dari sini:*
-• /signal BBCA \\- Analisis saham favorit
-• /ihsg \\- Lihat kondisi pasar
+*🆓 Coba gratis sekarang:*
+• /signal BBCA \\- Sinyal BUY/SELL \\+ Entry/SL/TP
+• /ihsg \\- Kondisi pasar & makro
 • /scan \\- Scan saham per sektor
-• /help \\- Semua perintah
+• /edu rsi \\- Belajar analisis teknikal
 
-*📚 Yang bisa saya bantu:*
-• Analisis teknikal lengkap \\(RSI, MACD, EMA, dll\\)
-• Analisis fundamental \\(PE, PB, ROE, Graham\\)
-• Scan saham berdasar sinyal
-• Berita pasar terkini
-• Chart candlestick
-• Backtest strategi
+*⭐ Starter \\(Rp 49\\.000/bln\\):*
+• /signal unlimited \\+ /chart candlestick
+• /swing \\- Screener 20 swing setup
+• /sizing \\- Kalkulasi lot & risiko
+• /fa \\+ /fascan \\- Analisis fundamental
+• /scan semua sektor
 
-_⚠️ Bot ini untuk edukasi, bukan rekomendasi investasi resmi\\._
+*💎 Pro \\(Rp 99\\.000/bln\\):*
+• /backtest \\- Backtest historis 1y/2y/3y
+• 🔔 Auto swing alert setiap 15 menit jam bursa
+
+_⚠️ Untuk edukasi, bukan rekomendasi investasi\\._
 _Data delay \~15 menit\\. Always DYOR\\._
 
-Ketik /help untuk daftar lengkap perintah\\.
+/help \\- semua perintah \\| /upgrade \\- info berlangganan
 """
     await update.message.reply_text(
         msg,
@@ -61,27 +64,29 @@ HELP_HOME = """📖 *Daftar Perintah*
 
 *🎯 Analisis Saham*
 /signal `KODE` \\- Analisis teknikal lengkap
-/chart `KODE` \\- Chart candlestick
+/chart `KODE` \\- Chart candlestick ⭐
 /price `KODE` \\- Harga terkini
-/fa `KODE` \\- Analisis fundamental
+/fa `KODE` \\- Analisis fundamental ⭐
+/swing `KODE` \\- Swing screener 20 setup ⭐
+/sizing `KODE` \\- Position sizing & lot ⭐
+/backtest `KODE` \\- Backtest historis 💎
 
 *🌏 Pasar*
 /ihsg \\- Kondisi IHSG
 /regime \\- Market regime \\(Bull/Bear/Sideways\\)
 /scan `sektor` \\- Scan saham per sektor
+/fascan \\- Scan fundamental undervalue ⭐
 /news \\- Berita pasar
 
-*ℹ️ Lainnya*
-/help \\- Bantuan ini
-/start \\- Mulai ulang
+*📚 Edukasi*
+/edu `topik` \\- Materi trading \\(30 topik\\)
 
-*📌 Contoh:*
-`/signal BBCA`
-`/chart ADRO`
-`/scan perbankan`
-`/fa TLKM`
+*👤 Akun*
+/status \\- Cek paket aktif
+/upgrade \\- Info berlangganan
 
-_Ketik kategori di bawah untuk penjelasan lebih detail_
+_🆓 Free \\| ⭐ Starter \\| 💎 Pro_
+_Ketik kategori di bawah untuk detail_
 """
 
 HELP_TEKNIKAL = """📊 *Analisis Teknikal*
@@ -91,43 +96,71 @@ HELP_TEKNIKAL = """📊 *Analisis Teknikal*
 • Score 0\\-100 \\+ confluence 12 indikator
 • Level Entry / Stop Loss / Take Profit
 • Risk:Reward ratio
-• Zona entry ideal
+_Free: max 3x/hari \\| Starter: unlimited_
 
-*/chart `KODE`* \\- Chart candlestick dengan:
-• EMA 20/50/100/200
-• Bollinger Bands
-• Volume
-• RSI \\+ MACD
+*/chart `KODE`* ⭐ \\- Chart candlestick:
+• Candlestick \\+ Entry/SL/TP levels
+• EMA 20/50/100/200 \\+ Bollinger Bands
+• RSI \\+ MACD \\+ Volume
+_Tersedia: Starter\\+_
+
+*/swing `KODE`* ⭐ \\- Swing screener:
+• Deteksi 20 setup \\(VCP, Breakout, Pullback, dll\\)
+• Entry/SL/TP otomatis \\+ estimasi holding
+• Checklist konfirmasi setup
+_Tersedia: Starter\\+_
+
+*/sizing `KODE` \\[modal\\]* ⭐ \\- Position sizing:
+• 3 skenario \\(konservatif/normal/agresif\\)
+• Kalkulasi lot & nominal optimal
+• Max rugi \\+ potensi profit
+_Tersedia: Starter\\+_
 
 */price `KODE`* \\- Harga dan perubahan hari ini
 
 *Contoh:*
 `/signal BBCA` \\- analisis BCA
-`/signal ADRO` \\- analisis Adaro
+`/swing ADRO` \\- swing setup Adaro
+`/sizing BBCA 10000000` \\- sizing modal 10jt
 """
 
 HELP_FUNDAMENTAL = """💰 *Analisis Fundamental*
 
-*/fa `KODE`* \\- Scoring fundamental 0\\-100:
+*/fa `KODE`* ⭐ \\- Scoring fundamental 0\\-100:
 • Valuasi \\(P/E, P/B, PEG\\)
 • Profitabilitas \\(ROE, ROA, Net Margin\\)
 • Kesehatan \\(D/E, Current Ratio\\)
 • Growth \\(EPS, Revenue\\)
-• Dividen \\(Yield, Payout\\)
 • Graham Number \\(nilai wajar\\)
+_Tersedia: Starter\\+_
+
+*/fascan* ⭐ \\- Scan fundamental semua watchlist:
+• Top 10 saham undervalue \\(skor ≥ 55\\)
+• Sorted by score \\+ Graham margin of safety
+_Tersedia: Starter\\+_
+
+*/backtest `KODE` \\[period\\]* 💎 \\- Backtest historis:
+• Win rate, net return, max drawdown
+• Profit factor \\+ avg R:R
+• Top setup berdasar performa
+• Period: 1y, 2y, 3y
+_Tersedia: Pro only_
 
 *Contoh:*
 `/fa BBCA` \\- fundamental BCA
-`/fa TLKM` \\- fundamental Telkom
+`/fascan` \\- scan semua undervalue
+`/backtest ADRO 2y` \\- backtest 2 tahun
 """
 
 HELP_SCREENER = """🔍 *Screener Saham*
 
-*/scan* \\- Scan 60\\+ saham watchlist
-Pilih sektor atau scan semua:
-• perbankan, energi, industri, telko
-• consumer, emas, properti
-• all \\(semua\\)
+*/scan* \\- Scan 60\\+ saham watchlist:
+• Pilih sektor: perbankan, energi, industri, telko, consumer, emas, properti
+• Scan semua sektor ⭐ \\(Starter\\+\\)
+_Free: per sektor \\| Starter: semua sektor_
+
+*/fascan* ⭐ \\- Scan fundamental undervalue
+_Tersedia: Starter\\+_
 
 */regime* \\- Kondisi market IHSG:
 • 🟢 BULL \\- trend naik
@@ -135,38 +168,59 @@ Pilih sektor atau scan semua:
 • 🟠 KOREKSI \\- turun dari uptrend
 • 🔴 BEAR \\- trend turun
 
+*🔔 Auto Broadcast* 💎 \\- Khusus Pro:
+• Swing alert otomatis setiap 15 menit
+• Dikirim langsung ke chat saat jam bursa
+_Tersedia: Pro only_
+
 *Contoh:*
 `/scan perbankan`
-`/scan`
+`/fascan`
 """
 
-HELP_NEWS = """📰 *Berita Pasar*
+HELP_NEWS = """📰 *Berita & Edukasi*
 
 */news* \\- Berita terbaru:
 • Global: Reuters, Investing\\.com
 • Indonesia: CNBC ID, Bisnis\\.com, Kontan
+• Per emiten: `/news BBCA`
 
-Filter sumber via tombol inline\\.
+*/edu `topik`* 🆓 \\- Materi edukasi trading:
+• 30\\+ topik: RSI, MACD, EMA, Candlestick, dll
+• Strategi: swing, breakout, position sizing
+• Fundamental: PE ratio, Graham, ROE
+• Makro: suku bunga, inflasi, dll
+_Gratis untuk semua user_
+
+*Contoh:*
+`/news` \\- berita terkini
+`/news BBCA` \\- berita BCA
+`/edu rsi` \\- pelajari RSI
+`/edu` \\- daftar semua topik
 """
 
 HELP_PREMIUM = """💎 *Paket Langganan*
 
-*🆓 Free \\(gratis\\)*
-• /price, /ihsg, /regime, /news — unlimited
-• /signal — max 3x per hari
-• /scan — per sektor \\(bukan semua\\)
-• /chart, /fa — tidak tersedia
+*🆓 Free — Gratis*
+• /signal — max 3x/hari
+• /scan — per sektor saja
+• /price, /ihsg, /regime, /news, /edu — unlimited
+• /chart, /fa, /swing, /sizing tidak tersedia
 
-*⭐ Starter — Rp 39\\.000/bulan*
+*⭐ Starter — Rp 49\\.000/bulan*
 • Semua fitur Free \\+
 • /signal — unlimited
-• /chart — unlock
+• /chart — candlestick \\+ indikator
 • /scan — semua sektor
-• /fa — unlock
+• /fa — analisis fundamental
+• /swing — screener 20 swing setup
+• /sizing — position sizing & lot
+• /fascan — scan fundamental watchlist
 
 *💎 Pro — Rp 99\\.000/bulan*
 • Semua fitur Starter \\+
-• /backtest — unlock \\(Phase 2\\)
+• /backtest — backtest historis 1y/2y/3y
+• 🔔 Auto swing alert setiap 15 menit saat jam bursa
 
 Ketik /upgrade untuk info cara berlangganan\\.
 Ketik /status untuk cek paket aktif kamu\\.
@@ -220,19 +274,23 @@ async def cmd_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     qris_note = "\n📱 *QRIS:* tersedia \\(kirim /upgrade ke admin\\)" if PAYMENT_QRIS else ""
 
     msg = (
-        "💎 *Paket Langganan SignalBot IDX*\n\n"
-        "🆓 *Free* — Gratis\n"
+        "💎 *Paket Langganan Orion*\n\n"
+        "🆓 *Free — Gratis*\n"
         "• /signal max 3x/hari\n"
-        "• /scan per sektor\n"
-        "• /price, /ihsg, /regime, /news unlimited\n\n"
-        "⭐ *Starter — Rp 39\\.000/bulan*\n"
+        "• /scan per sektor saja\n"
+        "• /price, /ihsg, /regime, /news, /edu unlimited\n\n"
+        "⭐ *Starter — Rp 49\\.000/bulan*\n"
         "• /signal unlimited\n"
-        "• /chart unlock\n"
-        "• /scan semua sektor\n"
-        "• /fa unlock\n\n"
+        "• /chart — candlestick \\+ indikator\n"
+        "• /scan — semua sektor\n"
+        "• /fa — analisis fundamental\n"
+        "• /swing — screener 20 swing setup\n"
+        "• /sizing — position sizing & lot\n"
+        "• /fascan — scan fundamental watchlist\n\n"
         "💎 *Pro — Rp 99\\.000/bulan*\n"
         "• Semua fitur Starter \\+\n"
-        "• /backtest \\(coming soon\\)\n\n"
+        "• /backtest — backtest historis 1y/2y/3y\n"
+        "• 🔔 Auto swing alert 15 menit saat jam bursa\n\n"
         "━━━━━━━━━━━━━━━━━━━\n"
         "💳 *Cara Berlangganan:*\n\n"
         f"1\\. Transfer ke: `{esc(rekening)}`"

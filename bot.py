@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SignalBot IDX v2.0.6 — Full Edition
+Orion v2.0.6 — Full Edition
 ════════════════════════════════════════════════════════════
 
 ANALISIS TEKNIKAL
@@ -215,7 +215,7 @@ def breakout_embed(b, is_alert=False):
     else:
         guide = guides.get(status, "")
     e.add_field(name="💡 Panduan", value=guide, inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
     return e
 
 
@@ -273,7 +273,7 @@ def swing_embed(r):
         e.add_field(name="📐 Support & Resistance", value=" | ".join(sr_lines), inline=False)
 
     e.add_field(name="⏱ Timeframe", value="Swing **1 minggu – 1 bulan** (daily)", inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi • {random.choice(TIPS)}")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi • {random.choice(TIPS)}")
     return e
 
 
@@ -496,7 +496,7 @@ class SignalView(ui.View):
         overall=("🟢 KUAT BULLISH" if bulls>=9 else "🟩 BULLISH" if bulls>=6 else
                  "🔴 KUAT BEARISH" if bulls<=3 else "🟥 BEARISH" if bulls<=5 else "🟡 MIXED")
         e.add_field(name="📊 Konsensus MTF", value=f"**{overall}** (total bull: {bulls}/12)", inline=False)
-        e.set_footer(text=f"SignalBot IDX v2.0.6 • {now} • ⚠️ Edukatif")
+        e.set_footer(text=f"Orion v2.0.6 • {now} • ⚠️ Edukatif")
         await interaction.followup.send(embed=e)
 
     @ui.button(label="🔎 Detail", style=discord.ButtonStyle.secondary)
@@ -559,7 +559,7 @@ class FAView(ui.View):
         news = await asyncio.to_thread(get_emiten_news, self.code, 5)
         e = discord.Embed(title=f"📋 News — {self.code}", color=0x4f98a3, timestamp=datetime.now())
         e.add_field(name="", value=fmt_news(news), inline=False)
-        e.set_footer(text=f"SignalBot IDX v2.0.6 • {datetime.now(WIB).strftime('%d %b %Y %H:%M WIB')}")
+        e.set_footer(text=f"Orion v2.0.6 • {datetime.now(WIB).strftime('%d %b %Y %H:%M WIB')}")
         await interaction.followup.send(embed=e)
 
     @ui.button(label="🔬 FA Sektor", style=discord.ButtonStyle.success)
@@ -1583,7 +1583,7 @@ class LabView(ui.View):
                           f"dengan win rate {best_st['wr']}% dan max drawdown {best_st['max_dd']}%.\n"
                           f"⚠️ Past performance ≠ future results.",
                     inline=False)
-        e.set_footer(text=f"SignalBot IDX v2.0.6 • Strategy Lab • {now_str}")
+        e.set_footer(text=f"Orion v2.0.6 • Strategy Lab • {now_str}")
 
         await interaction.followup.send(
             embed=e, file=discord.File(buf, f"lab_compare_{self.code}.png"))
@@ -1630,7 +1630,7 @@ class LabView(ui.View):
                           f"return {best_st['total_return']:+.2f}%, WR {best_st['wr']}%, "
                           f"PF {best_st['pf']}x\n⚠️ Past performance ≠ future results.",
                     inline=False)
-        e.set_footer(text=f"SignalBot IDX v2.0.6 • Strategy Lab • {now_str}")
+        e.set_footer(text=f"Orion v2.0.6 • Strategy Lab • {now_str}")
 
         await interaction.followup.send(
             embed=e, file=discord.File(buf, f"lab_all_{self.code}.png"))
@@ -1729,7 +1729,7 @@ class LabView(ui.View):
                     value=f"**{len(self.tested)}/{len(LAB_STRATEGIES)}** strategi",
                     inline=True)
 
-        e.set_footer(text=f"SignalBot IDX v2.0.6 • Strategy Lab v2 • {now_str}")
+        e.set_footer(text=f"Orion v2.0.6 • Strategy Lab v2 • {now_str}")
 
         if chart_buf:
             await interaction.followup.send(
@@ -2016,7 +2016,7 @@ def signal_embed(r):
                     inline=False)
 
     e.set_footer(text=(
-        f"SignalBot IDX v2.0.6 • {now} • "
+        f"Orion v2.0.6 • {now} • "
         f"Klik 🔎 Detail utk breakdown lengkap • "
         f"⚠️ Edukatif, bukan saran investasi"))
     return e
@@ -2248,7 +2248,7 @@ def signal_detail_embed(r):
         e.add_field(name=f"📋 Confluence Checklist ({conf}/12)",
             value="\n".join(_cb_lines), inline=False)
 
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now} • {random.choice(TIPS)}")
+    e.set_footer(text=f"Orion v2.0.6 • {now} • {random.choice(TIPS)}")
     return e
 
 def sr_embed(r):
@@ -2271,7 +2271,7 @@ def sr_embed(r):
     e.add_field(name="📅 52-Week Range",
         value=f"Low: **Rp {r['l52']:,.0f}** [{bar}] High: **Rp {r['h52']:,.0f}**\nPosisi: **{rp}%** dari 52W Low",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now} • ⚠️ Edukatif")
+    e.set_footer(text=f"Orion v2.0.6 • {now} • ⚠️ Edukatif")
     return e
 
 
@@ -2386,7 +2386,7 @@ def fundamental_embed(r, fa):
     e.add_field(name="📝 Kesimpulan",
         value=fa["verdict"], inline=True)
 
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now} • ⚠️ Bukan rekomendasi investasi. DYOR!")
+    e.set_footer(text=f"Orion v2.0.6 • {now} • ⚠️ Bukan rekomendasi investasi. DYOR!")
     return e
 
 async def build_weekly_brief():
@@ -2432,7 +2432,7 @@ async def build_weekly_brief():
     e.add_field(name="💡 Tips",
         value="Gunakan `!fa [KODE]` untuk analisa fundamental lengkap\n`!fascan` untuk scan lengkap dengan filter",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
     return e
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2516,7 +2516,7 @@ async def build_morning_brief():
     e.add_field(name="",
         value=f"⚡ Gunakan `!signal [KODE]` untuk analisa lengkap\n🔍 `!scan` untuk scan seluruh watchlist\n📰 `!news [KODE]` untuk berita emiten",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
     return e
 
 async def build_midday_brief():
@@ -2533,7 +2533,7 @@ async def build_midday_brief():
         value=("• Perhatikan saham dengan volume tiba-tiba naik\n"
                "• Waspadai reversal di saham yang sudah naik >5% sejak pagi\n"
                "• Gunakan `!scan` untuk cek sinyal terbaru"), inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now.strftime('%H:%M WIB')}")
+    e.set_footer(text=f"Orion v2.0.6 • {now.strftime('%H:%M WIB')}")
     return e
 
 async def build_closing_brief():
@@ -2581,7 +2581,7 @@ async def build_closing_brief():
     e.add_field(name="💡 Reminder",
         value="Pasar besok buka 09:00 WIB\nGunakan `!signal [KODE]` sebelum entry\n⚠️ Selalu pasang Stop Loss!",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
     return e
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2589,7 +2589,7 @@ async def build_closing_brief():
 # ═══════════════════════════════════════════════════════════════════════════════
 @bot.event
 async def on_ready():
-    print(f"✅ SignalBot IDX v2.0.6 Online: {bot.user}")
+    print(f"✅ Orion v2.0.6 Online: {bot.user}")
     _journal_init_db()
     _cache_load()  # restore cache dari restart sebelumnya
     auto_signal_loop.start()
@@ -2622,7 +2622,7 @@ async def status_rotation():
 
 def _help_home() -> discord.Embed:
     e = discord.Embed(
-        title="🤖 SignalBot IDX v2.0.6",
+        title="🤖 Orion v2.0.6",
         description=(
             f"```\n"
             f"  Bursa Efek Indonesia — Full Edition\n"
@@ -2664,7 +2664,7 @@ def _help_home() -> discord.Embed:
             "📰 News: Reuters + CNBC ID + Bisnis + Kontan"
         ),
         inline=True)
-    e.set_footer(text="⚠️ Bukan rekomendasi investasi · DYOR · SignalBot IDX v2.0.6")
+    e.set_footer(text="⚠️ Bukan rekomendasi investasi · DYOR · Orion v2.0.6")
     return e
 
 def _help_teknikal() -> discord.Embed:
@@ -2690,7 +2690,7 @@ def _help_teknikal() -> discord.Embed:
     e.add_field(name="🏭 Sektor untuk !scan / !swing",
         value="`perbankan` `energi` `industri` `telko` `consumer` `emas` `ebt` `properti` `keuangan` `logistik`",
         inline=False)
-    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    e.set_footer(text="← Kembali: !help · Orion v2.0.6")
     return e
 
 def _help_fundamental() -> discord.Embed:
@@ -2713,7 +2713,7 @@ def _help_fundamental() -> discord.Embed:
         "• **Kesehatan** (D/E, Current Ratio) · **Growth** (EPS & Revenue CAGR)\n"
         "• **Graham Number** — Margin of Safety otomatis"
     ), inline=False)
-    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    e.set_footer(text="← Kembali: !help · Orion v2.0.6")
     return e
 
 def _help_risk() -> discord.Embed:
@@ -2741,7 +2741,7 @@ def _help_risk() -> discord.Embed:
         "`!stats [all|7d|30d|90d|regime]` — Win rate & performance statistik\n"
         "`!journal [KODE]` — History sinyal per saham"
     ), inline=False)
-    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    e.set_footer(text="← Kembali: !help · Orion v2.0.6")
     return e
 
 def _help_edukasi() -> discord.Embed:
@@ -2765,7 +2765,7 @@ def _help_edukasi() -> discord.Embed:
         "`07:30` — Tip Pagi harian (channel edu)\n"
         "`08:00 Senin` — Weekly Lesson: topik berputar tiap minggu"
     ), inline=False)
-    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    e.set_footer(text="← Kembali: !help · Orion v2.0.6")
     return e
 
 def _help_news() -> discord.Embed:
@@ -2790,7 +2790,7 @@ def _help_news() -> discord.Embed:
         "`12:15` — Midday Brief: update tengah hari\n"
         "`16:15` — Closing Brief: rangkuman penutupan"
     ), inline=False)
-    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    e.set_footer(text="← Kembali: !help · Orion v2.0.6")
     return e
 
 def _help_lainnya() -> discord.Embed:
@@ -2813,7 +2813,7 @@ def _help_lainnya() -> discord.Embed:
         "`!ping` — Cek latensi & uptime bot\n"
         "`!price [KODE]` — Harga cepat tanpa analisis"
     ), inline=False)
-    e.set_footer(text="← Kembali: !help · SignalBot IDX v2.0.6")
+    e.set_footer(text="← Kembali: !help · Orion v2.0.6")
     return e
 
 # ── HelpView ──────────────────────────────────────────────────────────────────
@@ -2915,7 +2915,7 @@ async def mtf_cmd(ctx, code: str = "BBCA"):
     overall=("🟢 KUAT BULLISH" if bulls>=9 else "🟩 BULLISH" if bulls>=6 else
              "🔴 KUAT BEARISH" if bulls<=3 else "🟥 BEARISH" if bulls<=5 else "🟡 MIXED")
     e.add_field(name="📊 Konsensus MTF", value=f"**{overall}** (total bull: {bulls}/12)", inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now} • ⚠️ Edukatif")
+    e.set_footer(text=f"Orion v2.0.6 • {now} • ⚠️ Edukatif")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -2930,7 +2930,7 @@ async def price_cmd(ctx, code: str = "BBCA"):
     e.add_field(name="Harga", value=f"**Rp {r['price']:,.0f}**", inline=True)
     e.add_field(name="Perubahan", value=f"**{a} Rp {abs(r['change']):,.0f} ({r['pct']:+.2f}%)**", inline=True)
     e.add_field(name="Volume", value=f"{r['volume']:,}", inline=True)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {datetime.now(WIB).strftime('%d %b %Y %H:%M WIB')}")
+    e.set_footer(text=f"Orion v2.0.6 • {datetime.now(WIB).strftime('%d %b %Y %H:%M WIB')}")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -2945,7 +2945,7 @@ async def ihsg_cmd(ctx):
     e.add_field(name="Level", value=f"**{r['price']:,.2f}**", inline=True)
     e.add_field(name="Perubahan", value=f"**{a} {abs(r['change']):,.2f} ({r['pct']:+.2f}%)**", inline=True)
     e.add_field(name="Sentimen", value="🟢 **Bullish**" if r['change']>=0 else "🔴 **Bearish**", inline=True)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {datetime.now(WIB).strftime('%d %b %Y %H:%M WIB')}")
+    e.set_footer(text=f"Orion v2.0.6 • {datetime.now(WIB).strftime('%d %b %Y %H:%M WIB')}")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -3093,7 +3093,7 @@ async def news_cmd(ctx, code: str = None):
     async with ctx.typing():
         now_str = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
         e = discord.Embed(color=0x4f98a3, timestamp=datetime.now())
-        e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str}")
+        e.set_footer(text=f"Orion v2.0.6 • {now_str}")
 
         if code is None:
             # Semua: global + Indonesia paralel
@@ -3243,7 +3243,7 @@ async def compare_cmd(ctx, code1: str = "BBCA", code2: str = "BBRI"):
             f"{w2} **{c2}**: {score_bar(fa2['score'])} — {fa2['verdict']}"
         ), inline=False)
 
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -3323,7 +3323,7 @@ async def fascan_cmd(ctx, filter_str: str = "all"):
 
     e.add_field(name="",
         value="Gunakan `!fa [KODE]` untuk detail lengkap per saham", inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • ⚠️ Bukan rekomendasi investasi")
     await m.delete()
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
@@ -3350,7 +3350,7 @@ def edu_topic_embed(key: str):
     if t.get("terkait"):
         e.add_field(name="🔗 Topik Terkait",
             value=" ".join([f"`!edu {k}`" for k in t["terkait"]]), inline=False)
-    e.set_footer(text="SignalBot IDX — Edukasi Saham | !kamus [istilah] | !edu [topik]")
+    e.set_footer(text="Orion — Edukasi Saham | !kamus [istilah] | !edu [topik]")
     return e
 
 def daily_tip_embed(weekday: int):
@@ -3367,7 +3367,7 @@ def daily_tip_embed(weekday: int):
         "📚 Pelajari lebih lanjut: `!edu [topik]`\n"
         "📖 Cari istilah: `!kamus [istilah]`\n"
         "📚 Belajar lebih: `!edu [topik]`"), inline=False)
-    e.set_footer(text=f"SignalBot IDX — Edukasi Saham | {datetime.now(WIB).strftime('%H:%M WIB')}")
+    e.set_footer(text=f"Orion — Edukasi Saham | {datetime.now(WIB).strftime('%H:%M WIB')}")
     return e
 
 async def build_weekly_lesson():
@@ -3387,7 +3387,7 @@ async def build_weekly_lesson():
         e.add_field(name="📘 Contoh Nyata", value=t["contoh"], inline=False)
     e.add_field(name="🧠 Self-Test",
         value=f"Ketik `!edu {key}` untuk baca ulang kapanpun, atau `!edu` untuk lihat semua topik.", inline=False)
-    e.set_footer(text="SignalBot IDX — Edukasi Saham | Lesson berputar tiap minggu")
+    e.set_footer(text="Orion — Edukasi Saham | Lesson berputar tiap minggu")
     return e
 
 # ── Edu Commands ──────────────────────────────────────────────────────────────
@@ -3450,7 +3450,7 @@ async def kamus_cmd(ctx, *, istilah: str = None):
         title=f"📖 {key.upper()}",
         description=KAMUS[key],
         color=0x4f98a3, timestamp=datetime.now())
-    e.set_footer(text="SignalBot IDX — Kamus Istilah | !edu [topik] untuk penjelasan lengkap")
+    e.set_footer(text="Orion — Kamus Istilah | !edu [topik] untuk penjelasan lengkap")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -3517,7 +3517,7 @@ async def regime_cmd(ctx):
     }
     e.add_field(name="💡 Strategi yang Disarankan",
         value=strategy.get(reg["regime"], "Tunggu konfirmasi lebih lanjut."), inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
 
     # Attach IHSG chart (candlestick 6bln + EMA20/50/100/200 + BB + Supertrend + RSI + MACD)
     await ctx.message.add_reaction("✅")
@@ -3582,7 +3582,7 @@ async def sizing_cmd(ctx, code: str = "BBCA", account: str = "10000000", risk_pc
     e.add_field(name="⚠️ Catatan",
         value="Jangan pernah risiko > 2% per trade. Konsisten = kunci survival jangka panjang.",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -3630,7 +3630,7 @@ async def trail_cmd(ctx, code: str = "BBCA", entry: str = None):
     e.add_field(name="💡 Cara Pakai",
         value="Geser SL ke atas setiap harga naik 1×ATR. Jangan pernah turunkan SL.",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -3681,7 +3681,7 @@ async def correlasi_cmd(ctx, sektor: str = None):
     e.add_field(name="📖 Legenda",
         value="🔴 > 0.7 Berkorelasi tinggi  🟡 0.4–0.7 Sedang  🟢 < 0.4 Rendah / Diversifikasi baik",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str}")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str}")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -4106,7 +4106,7 @@ async def backtest_cmd(ctx, code: str = "BBCA", period: str = "2y"):
         value="Historical simulation menggunakan `detect_swing_setup()` yang sama persis dengan "
               "`!signal`. Trailing stop 3-fase. Past performance ≠ future results.",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX | Setup Engine v2.0.6 | {now_str}")
+    e.set_footer(text=f"Orion | Setup Engine v2.0.6 | {now_str}")
 
     await ctx.message.add_reaction("\u2705")
     if chart_buf:
@@ -4415,7 +4415,7 @@ async def btswing_cmd(ctx, code: str = "BBCA", period: str = "1y"):
         value="Backtest swing menggunakan scoring yang sama dengan !swing. "
               "SL berbasis support/ATR, TP berbasis resistance/ATR. Past performance ≠ future results.",
         inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 | {now_str}")
+    e.set_footer(text=f"Orion v2.0.6 | {now_str}")
 
     await ctx.message.add_reaction("\u2705")
     if chart_buf:
@@ -4916,7 +4916,7 @@ async def wfbt_cmd(ctx, code: str = "BBCA", period: str = "2y"):
         "strategi cukup reliable.\n"
         "⚠️ Past performance ≠ future results."), inline=False)
 
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • Walk-Forward • {now_str}")
+    e.set_footer(text=f"Orion v2.0.6 • Walk-Forward • {now_str}")
 
     await ctx.message.add_reaction("✅")
     if R.get("chart_buf"):
@@ -5051,7 +5051,7 @@ async def breakout_cmd(ctx, sektor: str = None):
 
     e.add_field(name="",
         value="Gunakan `!breakout [KODE]` untuk detail lengkap per saham", inline=False)
-    e.set_footer(text="SignalBot IDX v2.0.6 • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text="Orion v2.0.6 • ⚠️ Bukan rekomendasi investasi")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -5137,7 +5137,7 @@ async def fullchart_cmd(ctx, code: str = "BBCA", period: str = "6mo"):
     else:
         e.add_field(name="📐 Pattern", value="Tidak ada chart pattern terdeteksi", inline=False)
 
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
 
     file = discord.File(buf, filename=f"{code.upper()}_fullchart.png")
     await ctx.message.add_reaction("✅")
@@ -5251,7 +5251,7 @@ async def pattern_cmd(ctx, code: str = "BBCA", period: str = "6mo"):
             "• Gunakan `!signal` dan `!sr` untuk analisis lain"
         ), inline=False)
 
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
 
     file = discord.File(buf, filename=f"{code.upper()}_pattern.png")
     await ctx.message.add_reaction("✅")
@@ -5349,7 +5349,7 @@ async def volume_cmd(ctx, arg: str = None):
             f"• OBV: **{'Naik ✅' if r['obv_up'] else 'Turun ❌'}**\n"
             f"• CMF: **{r['cmf']:+.4f}** {'✅' if r['cmf'] > 0 else '❌'}"
         ), inline=True)
-        e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str}")
+        e.set_footer(text=f"Orion v2.0.6 • {now_str}")
         await ctx.message.add_reaction("✅")
         await ctx.send(embed=e)
         return
@@ -5561,7 +5561,7 @@ async def dividend_cmd(ctx, code: str = "BBCA"):
             "• Cek fundamental: `!fa " + r['code'] + "`"
         ), inline=False)
 
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -5741,7 +5741,7 @@ async def replay_cmd(ctx, code: str = "BBCA", period: str = "3mo"):
         "Replay menggunakan kondisi sinyal yang disederhanakan. "
         "Past performance ≠ future results."
     ), inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • {now_str}")
+    e.set_footer(text=f"Orion v2.0.6 • {now_str}")
     await ctx.message.add_reaction("✅")
     await ctx.send(embed=e)
 
@@ -5783,7 +5783,7 @@ async def lab_cmd(ctx, code: str = "BBCA", period: str = "1y"):
         "Win Rate, Profit Factor, Expected Value\n"
         "Max Drawdown, R:R Ratio, Streak\n"
         "Equity Curve + Per-Trade Chart"), inline=True)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • Strategy Lab • {now_str}")
+    e.set_footer(text=f"Orion v2.0.6 • Strategy Lab • {now_str}")
 
     await ctx.message.add_reaction("🔬")
     await ctx.send(embed=e, view=LabView(code, period))
@@ -5902,7 +5902,7 @@ async def labmatrix_cmd(ctx, strategy: str = "live_signal", period: str = "1y"):
         vlines.append(f"⚠️ Avg trades {avg_trades:.0f}: sample borderline untuk validasi")
 
     e.add_field(name="🎓 Verdict", value="\n".join(vlines) if vlines else "—", inline=False)
-    e.set_footer(text=f"SignalBot IDX v2.0.6 • !labmatrix {strategy} {period}")
+    e.set_footer(text=f"Orion v2.0.6 • !labmatrix {strategy} {period}")
 
     await msg.edit(content=None, embed=e)
 
@@ -6046,7 +6046,7 @@ async def breakout_alert_loop():
         description="\n".join(lines),
         color=0x00e676,
         timestamp=datetime.now())
-    summary.set_footer(text=f"SignalBot IDX v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
+    summary.set_footer(text=f"Orion v2.0.6 • {now.strftime('%H:%M WIB')} • ⚠️ Bukan rekomendasi investasi")
     await channel.send(embed=summary)
 
     # Kirim detail per saham (maks 5) — embed identik dengan !signal
@@ -6125,7 +6125,7 @@ async def reentry_alert_loop():
         description="\n\n".join(lines),
         color=0x00b0ff,
         timestamp=datetime.now())
-    e.set_footer(text="SignalBot IDX • Setup Memory • Bukan rekomendasi investasi")
+    e.set_footer(text="Orion • Setup Memory • Bukan rekomendasi investasi")
     await channel.send(embed=e)
 
     # Tandai sudah di-alert
@@ -6225,7 +6225,7 @@ async def stats_cmd(ctx, period: str = "all"):
     # Pending count
     c.execute("SELECT COUNT(*) as cnt FROM signals WHERE outcome IS NULL")
     pending_cnt = c.fetchone()["cnt"]
-    e.set_footer(text=f"SignalBot IDX \u00b7 {pending_cnt} sinyal masih pending")
+    e.set_footer(text=f"Orion \u00b7 {pending_cnt} sinyal masih pending")
 
     conn.close()
     await ctx.send(embed=e)
@@ -6271,7 +6271,124 @@ async def journal_cmd(ctx, code: str = None):
             inline=True,
         )
 
-    e.set_footer(text="SignalBot IDX \u00b7 Signal Journal")
+    e.set_footer(text="Orion \u00b7 Signal Journal")
+    await ctx.send(embed=e)
+
+
+@bot.command(name="winrate")
+async def winrate_cmd(ctx, code: str = None, period: str = "all"):
+    """
+    !winrate            → Win rate semua sinyal
+    !winrate BBCA       → Win rate untuk saham tertentu
+    !winrate BBCA 30d   → Win rate 30 hari terakhir (7d/30d/90d/all)
+    """
+    conn = sqlite3.connect(JOURNAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+
+    # Build query
+    conditions = ["outcome IS NOT NULL", "outcome != 'pending'", "outcome != 'no_entry'"]
+    params = []
+
+    if code:
+        code = code.upper()
+        tk = code if code.endswith(".JK") else f"{code}.JK"
+        conditions.append("code = ?")
+        params.append(tk)
+
+    # Period filter
+    period_days = {"7d": 7, "30d": 30, "90d": 90}.get(period.lower())
+    if period_days:
+        cutoff = (datetime.now() - timedelta(days=period_days)).strftime("%Y-%m-%d")
+        conditions.append("timestamp >= ?")
+        params.append(cutoff)
+
+    where = " AND ".join(conditions)
+    c.execute(f"SELECT * FROM signals WHERE {where} ORDER BY timestamp DESC", params)
+    rows = c.fetchall()
+    conn.close()
+
+    if not rows:
+        label = f"**{code}**" if code else "semua saham"
+        await ctx.send(f"📊 Belum ada sinyal selesai untuk {label}.")
+        return
+
+    # Hitung statistik
+    total   = len(rows)
+    wins    = [r for r in rows if r["outcome"] in ("tp1_hit", "tp2_hit", "tp3_hit")]
+    losses  = [r for r in rows if r["outcome"] == "sl_hit"]
+    expired = [r for r in rows if r["outcome"] in ("expired", "no_entry")]
+    win_n   = len(wins)
+    loss_n  = len(losses)
+    exp_n   = len(expired)
+
+    win_rate = win_n / total * 100 if total else 0
+    avg_win  = sum(r["pnl_pct"] for r in wins   if r["pnl_pct"]) / win_n  if win_n  else 0
+    avg_loss = sum(r["pnl_pct"] for r in losses if r["pnl_pct"]) / loss_n if loss_n else 0
+    avg_pnl  = sum(r["pnl_pct"] for r in rows   if r["pnl_pct"]) / total  if total  else 0
+
+    # Profit factor
+    gross_profit = sum(r["pnl_pct"] for r in wins   if r["pnl_pct"] and r["pnl_pct"] > 0)
+    gross_loss   = abs(sum(r["pnl_pct"] for r in losses if r["pnl_pct"] and r["pnl_pct"] < 0))
+    pf = round(gross_profit / gross_loss, 2) if gross_loss > 0 else "∞"
+
+    # Best & worst trade
+    pnl_rows  = [r for r in rows if r["pnl_pct"] is not None]
+    best_row  = max(pnl_rows, key=lambda r: r["pnl_pct"]) if pnl_rows else None
+    worst_row = min(pnl_rows, key=lambda r: r["pnl_pct"]) if pnl_rows else None
+
+    # Top performing stocks
+    from collections import defaultdict
+    stock_stats: dict = defaultdict(lambda: {"w": 0, "l": 0, "pnl": 0.0})
+    for r in rows:
+        cd = r["code"].replace(".JK","")
+        if r["outcome"] in ("tp1_hit","tp2_hit","tp3_hit"):
+            stock_stats[cd]["w"] += 1
+        elif r["outcome"] == "sl_hit":
+            stock_stats[cd]["l"] += 1
+        if r["pnl_pct"]:
+            stock_stats[cd]["pnl"] += r["pnl_pct"]
+
+    top_stocks = sorted(stock_stats.items(), key=lambda x: x[1]["pnl"], reverse=True)[:5]
+
+    # Color based on winrate
+    color = 0x2ecc71 if win_rate >= 55 else 0xe67e22 if win_rate >= 45 else 0xe74c3c
+    wr_emoji = "🟢" if win_rate >= 55 else "🟡" if win_rate >= 45 else "🔴"
+
+    title_parts = ["📊 Win Rate"]
+    if code: title_parts.append(f"— {code}")
+    if period != "all": title_parts.append(f"({period})")
+    title = " ".join(title_parts)
+
+    period_label = f"periode {period}" if period != "all" else "semua waktu"
+    e = discord.Embed(title=title, color=color, timestamp=datetime.now(),
+                      description=f"Statistik akurasi sinyal · {period_label} · **{total} sinyal**")
+
+    e.add_field(name=f"{wr_emoji} Win Rate",
+                value=f"**{win_rate:.1f}%** ({win_n}W / {loss_n}L / {exp_n} expired)",
+                inline=False)
+    e.add_field(name="📈 Avg Profit (TP)",  value=f"**+{avg_win:.2f}%**",  inline=True)
+    e.add_field(name="📉 Avg Loss (SL)",    value=f"**{avg_loss:.2f}%**",  inline=True)
+    e.add_field(name="💡 Avg PnL/trade",    value=f"**{avg_pnl:+.2f}%**", inline=True)
+    e.add_field(name="⚖️ Profit Factor",    value=f"**{pf}**",             inline=True)
+
+    if best_row:
+        e.add_field(name="🏆 Best Trade",
+                    value=f"`{best_row['code'].replace('.JK','')}` {best_row['pnl_pct']:+.2f}% ({best_row['outcome']})",
+                    inline=True)
+    if worst_row:
+        e.add_field(name="💀 Worst Trade",
+                    value=f"`{worst_row['code'].replace('.JK','')}` {worst_row['pnl_pct']:+.2f}% ({worst_row['outcome']})",
+                    inline=True)
+
+    if top_stocks:
+        lines = []
+        for cd, st in top_stocks:
+            wr_s = st["w"] / (st["w"] + st["l"]) * 100 if (st["w"] + st["l"]) > 0 else 0
+            lines.append(f"`{cd}` {st['pnl']:+.1f}% · WR {wr_s:.0f}% ({st['w']}W/{st['l']}L)")
+        e.add_field(name="🏅 Top 5 Saham (by PnL)", value="\n".join(lines), inline=False)
+
+    e.set_footer(text="Orion · Signal Journal · Hanya trade yg entry tersentuh · Bukan rekomendasi investasi")
     await ctx.send(embed=e)
 
 # ─── Commands: Setup Memory / Re-Entry ────────────────────────────────────────
@@ -6381,7 +6498,7 @@ async def reentry_cmd(ctx, arg: str = None, arg2: str = None):
             description=desc,
             color=0x00e676 if wr >= 50 else 0xff9800 if wr >= 30 else 0xf44336,
             timestamp=datetime.now())
-        e.set_footer(text="SignalBot IDX • Evaluasi otomatis berdasarkan harga setelah setup terdeteksi")
+        e.set_footer(text="Orion • Evaluasi otomatis berdasarkan harga setelah setup terdeteksi")
         await ctx.send(embed=e)
         return
 
@@ -6412,7 +6529,7 @@ async def reentry_cmd(ctx, arg: str = None, arg2: str = None):
             description="\n\n".join(lines),
             color=0x00e676 if any(r["entry_zone_lo"] * 0.99 <= price <= r["entry_zone_hi"] for r in rows if price) else 0x00b0ff,
             timestamp=datetime.now())
-        e.set_footer(text="SignalBot IDX • Setup Memory • !reentry close " + code + " untuk tutup manual")
+        e.set_footer(text="Orion • Setup Memory • !reentry close " + code + " untuk tutup manual")
         await ctx.send(embed=e)
         return
 
@@ -6445,7 +6562,7 @@ async def reentry_cmd(ctx, arg: str = None, arg2: str = None):
         title=f"🔄 Re-Entry — {len(hits)} saham di zona entry",
         description="\n\n".join(lines),
         color=0x00e676, timestamp=datetime.now())
-    e.set_footer(text="SignalBot IDX • Setup masih valid secara teknikal • Bukan rekomendasi investasi")
+    e.set_footer(text="Orion • Setup masih valid secara teknikal • Bukan rekomendasi investasi")
     await ctx.send(embed=e)
 
 @bot.event
@@ -6460,6 +6577,6 @@ async def on_command_error(ctx, error):
 if __name__=="__main__":
     if not DISCORD_TOKEN:
         print("❌ DISCORD_TOKEN tidak ada di .env!"); exit(1)
-    print(f"🚀 SignalBot IDX v2.0.6 Full Edition | {len(WATCHLIST_FLAT)} saham")
+    print(f"🚀 Orion v2.0.6 Full Edition | {len(WATCHLIST_FLAT)} saham")
     bot.run(DISCORD_TOKEN)
 "}"

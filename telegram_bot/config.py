@@ -29,7 +29,7 @@ PAYMENT_REKENING = os.getenv("PAYMENT_REKENING", "").strip()
 PAYMENT_QRIS     = os.getenv("PAYMENT_QRIS", "").strip()
 
 # ── UI constants ─────────────────────────────────────────────────────────────
-BOT_NAME    = "SignalBot IDX"
+BOT_NAME    = "Orion"
 BOT_VERSION = "1.0"
 
 # Disclaimer yang muncul di setiap analisis

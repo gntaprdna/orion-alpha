@@ -1,4 +1,4 @@
-"""core.config — Konfigurasi & konstanta SignalBot IDX
+"""core.config — Konfigurasi & konstanta Orion
 
 Semua env var, watchlist, konten edukasi, dan konstanta statis.
 Tidak ada dependency ke Discord, bot.py, atau modul core lain.

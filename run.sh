@@ -1,5 +1,5 @@
 #!/bin/bash
-# SignalBot IDX — Launcher
+# Orion — Launcher
 # Usage: ./run.sh
 
 VENV="./venv/bin/activate"
@@ -12,7 +12,7 @@ source "$VENV"
 
 echo ""
 echo "======================================"
-echo "     SignalBot IDX — Launcher"
+echo "     Orion — Launcher"
 echo "======================================"
 echo ""
 echo "  [1] Bot Discord + Dashboard"

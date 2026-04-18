@@ -19,27 +19,42 @@ PLAN_FEATURES = {
         "chart":        False,
         "scan_all":     False,  # bisa scan 1 sektor, tapi tidak bisa "semua"
         "fa":           False,
+        "swing":        False,
+        "sizing":       False,
+        "fascan":       False,
         "backtest":     False,
+        "broadcast":    False,
+        "edu":          True,   # gratis — hook untuk convert
     },
     "starter": {
         "signal_daily": None,  # unlimited
         "chart":        True,
         "scan_all":     True,
         "fa":           True,
+        "swing":        True,
+        "sizing":       True,
+        "fascan":       True,
         "backtest":     False,
+        "broadcast":    False,
+        "edu":          True,
     },
     "pro": {
         "signal_daily": None,
         "chart":        True,
         "scan_all":     True,
         "fa":           True,
+        "swing":        True,
+        "sizing":       True,
+        "fascan":       True,
         "backtest":     True,
+        "broadcast":    True,
+        "edu":          True,
     },
 }
 
 PLAN_LABELS = {
     "free":    "Free",
-    "starter": "Starter — Rp 39.000/bulan",
+    "starter": "Starter — Rp 49.000/bulan",
     "pro":     "Pro — Rp 99.000/bulan",
 }
 
@@ -116,7 +131,14 @@ def get_user(user_id: int) -> dict | None:
 
 
 def get_effective_plan(user_id: int) -> str:
-    """Return plan aktif — otomatis downgrade ke free jika expired."""
+    """Return plan aktif — otomatis downgrade ke free jika expired.
+    Admin (ADMIN_IDS) selalu dapat plan Pro tanpa perlu bayar.
+    """
+    # Import di sini untuk hindari circular import
+    from telegram_bot.config import ADMIN_IDS
+    if user_id in ADMIN_IDS:
+        return "pro"
+
     user = get_user(user_id)
     if user is None:
         return "free"
@@ -249,6 +271,34 @@ def can_scan_all(user_id: int) -> bool:
 
 def can_use_backtest(user_id: int) -> bool:
     return PLAN_FEATURES[get_effective_plan(user_id)]["backtest"]
+
+
+def can_use_swing(user_id: int) -> bool:
+    return PLAN_FEATURES[get_effective_plan(user_id)]["swing"]
+
+
+def can_use_sizing(user_id: int) -> bool:
+    return PLAN_FEATURES[get_effective_plan(user_id)]["sizing"]
+
+
+def can_use_fascan(user_id: int) -> bool:
+    return PLAN_FEATURES[get_effective_plan(user_id)]["fascan"]
+
+
+def can_receive_broadcast(user_id: int) -> bool:
+    return PLAN_FEATURES[get_effective_plan(user_id)]["broadcast"]
+
+
+def get_pro_users() -> list[dict]:
+    """Return semua user Pro aktif — untuk auto broadcast."""
+    init_db()
+    today = date.today().isoformat()
+    with _get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM users WHERE plan='pro' AND (expire_date IS NULL OR expire_date >= ?)",
+            (today,)
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 # ── Admin helpers ─────────────────────────────────────────────────────────────

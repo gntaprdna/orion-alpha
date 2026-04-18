@@ -594,7 +594,7 @@ def generate_full_chart(code, period="6mo"):
 
     # Footer
     fig.text(0.5, 0.008,
-             f"SignalBot IDX  \u00b7  {_last_date}  \u00b7  Data delayed ~15min  \u00b7  Bukan rekomendasi investasi",
+             f"Orion  \u00b7{_last_date}  \u00b7  Data delayed ~15min  \u00b7  Bukan rekomendasi investasi",
              fontsize=8, color=TEXT_MUT, ha='center', va='bottom', alpha=0.6)
 
     # ── Save ─────────────────────────────────────────────────────────────
@@ -673,7 +673,7 @@ def generate_chart(code, period="3mo", interval=None):
     fig, axes = mpf.plot(
         df, type='candle', style=style, addplot=apds,
         volume=True, panel_ratios=(4,1.2,1.2,1.2),
-        title=f'\n  {code.upper()}  —  {period_label}  |  SignalBot IDX v2.0.6',
+        title=f'\n  {code.upper()}  —  {period_label}  |  Orion v2.0.6',
         figsize=(13, 9), returnfig=True,
         volume_panel=1, tight_layout=False,
     )

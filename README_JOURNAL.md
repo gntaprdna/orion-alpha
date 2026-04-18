@@ -1,4 +1,4 @@
-# Signal Journal — SignalBot IDX
+# Signal Journal — Orion
 
 Fitur tracking outcome sinyal untuk mengukur win rate dan performance.
 

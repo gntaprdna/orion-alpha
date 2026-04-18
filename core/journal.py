@@ -451,11 +451,28 @@ def journal_evaluate_outcome(signal_row, df_post):
     outcome_price = None
     outcome_date = None
 
+    # Entry zone tolerance: ±1% dari entry price
+    # Untuk BUY: entry dianggap tersentuh jika day_low <= entry * 1.01
+    # Untuk SELL: entry dianggap tersentuh jika day_high >= entry * 0.99
+    ENTRY_TOLERANCE = 0.01
+    entry_touched = False
+
     for i in range(len(df_post)):
         day_high = _safe_float(high_col.iloc[i])
         day_low = _safe_float(low_col.iloc[i])
         day_date = df_post.index[i].strftime("%Y-%m-%d")
         days_since = (df_post.index[i].date() - sig_date).days
+
+        # Cek apakah entry price pernah tersentuh
+        if not entry_touched:
+            if is_buy and day_low <= entry * (1 + ENTRY_TOLERANCE):
+                entry_touched = True
+            elif not is_buy and day_high >= entry * (1 - ENTRY_TOLERANCE):
+                entry_touched = True
+
+        # Hanya evaluasi TP/SL setelah entry tersentuh
+        if not entry_touched:
+            continue
 
         if is_buy:
             # Cek SL dulu (konservatif)
@@ -511,8 +528,12 @@ def journal_evaluate_outcome(signal_row, df_post):
                 break
 
     # Expired setelah 10 hari tanpa outcome
+    # Kalau entry tidak pernah tersentuh → "no_entry" (tidak dihitung win/loss)
     if outcome is None and days_elapsed > 10:
-        outcome = "expired"
+        if not entry_touched:
+            outcome = "no_entry"
+        else:
+            outcome = "expired"
         outcome_price = _safe_float(close_col.iloc[-1])
         outcome_date = df_post.index[-1].strftime("%Y-%m-%d")
 

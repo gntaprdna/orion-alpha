@@ -1,7 +1,7 @@
 """telegram_bot.formatting — Message formatters
 
 Format pesan untuk Telegram pakai MarkdownV2 (aman untuk semua karakter).
-Style: ramah pemula + bisa opt-in ke detail mode.
+Style: bersih, terstruktur, ramah pemula.
 """
 import re
 
@@ -9,7 +9,6 @@ import re
 # ═══════════════════════════════════════════════════════════════════════════════
 # MARKDOWN ESCAPING
 # ═══════════════════════════════════════════════════════════════════════════════
-# Telegram MarkdownV2 requires escaping: _*[]()~`>#+-=|{}.!
 _MD_ESCAPE_RE = re.compile(r'([_*\[\]()~`>#+\-=|{}.!\\])')
 
 
@@ -22,7 +21,7 @@ def esc(text) -> str:
 
 def fmt_rupiah(n, decimals=0) -> str:
     """Format angka sebagai Rupiah (escaped). '1234567' → '1\\.234\\.567'."""
-    if n is None or (isinstance(n, float) and n != n):  # handle NaN
+    if n is None or (isinstance(n, float) and n != n):
         return "\\-"
     try:
         s = f"{n:,.{decimals}f}".replace(",", ".")
@@ -32,7 +31,7 @@ def fmt_rupiah(n, decimals=0) -> str:
 
 
 def fmt_pct(n, decimals=2, with_sign=True) -> str:
-    """Format persentase (escaped). 1.23 → '+1\\.23%' atau '1\\.23%'."""
+    """Format persentase (escaped). 1.23 → '+1\\.23%'."""
     if n is None or (isinstance(n, float) and n != n):
         return "\\-"
     try:
@@ -58,226 +57,207 @@ def fmt_num(n, decimals=2) -> str:
 # SIGNAL EMOJIS & LABELS
 # ═══════════════════════════════════════════════════════════════════════════════
 def signal_emoji(signal: str) -> str:
-    """Get emoji untuk signal label."""
     if not signal:
         return "⚪"
     s = signal.upper()
-    if "STRONG BUY" in s: return "🟢"
-    if "BUY" in s:        return "🟩"
+    if "STRONG BUY" in s:  return "🟢"
+    if "BUY" in s:         return "🟩"
     if "STRONG SELL" in s: return "🔴"
-    if "SELL" in s:       return "🟥"
-    return "🟡"  # NETRAL / HOLD
+    if "SELL" in s:        return "🟥"
+    return "🟡"
 
 
 def clean_signal(signal: str) -> str:
-    """Strip emoji from signal label. '🟢 STRONG BUY' → 'STRONG BUY'."""
     if not signal:
         return "NETRAL"
-    # Remove non-ASCII characters (emojis)
     return re.sub(r'[^\x00-\x7F]+', '', signal).strip()
 
 
 def trend_arrow(pct: float) -> str:
-    """Arrow untuk persentase perubahan."""
     if pct is None:
         return ""
-    if pct > 0.5: return "📈"
+    if pct > 0.5:  return "📈"
     if pct < -0.5: return "📉"
     return "➡️"
+
+
+def _score_bar(score: int, length: int = 8) -> str:
+    """Visual bar untuk score. score=75 → '██████░░'"""
+    filled = round(score / 100 * length)
+    bar = "█" * filled + "░" * (length - filled)
+    return esc(bar)
+
+
+def _regime_emoji(regime: str) -> str:
+    r = regime.upper() if regime else ""
+    if "STRONG BULL" in r: return "🚀"
+    if "BULL" in r:        return "🟢"
+    if "BEAR" in r:        return "🔴"
+    if "KOREKSI" in r:     return "🟠"
+    return "🟡"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # SIGNAL MESSAGE FORMATTERS
 # ═══════════════════════════════════════════════════════════════════════════════
 def format_signal_simple(r: dict) -> str:
-    """Format signal untuk pemula — ringkas dan mudah dipahami.
-
-    Args:
-        r: dict dari generate_signal(code)
-
-    Returns:
-        MarkdownV2 string
-    """
+    """Format signal — ringkas, terstruktur, ramah pemula."""
     if not r:
         return "❌ Data tidak tersedia\\."
 
-    code = r.get("code", "?")
-    signal = clean_signal(r.get("signal", ""))
-    emoji = signal_emoji(r.get("signal", ""))
-    price = r.get("price", 0)
-    chg_pct = r.get("price_chg_pct", 0)
-    chg = r.get("price_chg", 0)
-    score = r.get("score", 0)
-    conf = r.get("confluence", 0)
-    arrow = trend_arrow(chg_pct)
+    code     = r.get("code", "?")
+    signal   = clean_signal(r.get("signal", ""))
+    emoji    = signal_emoji(r.get("signal", ""))
+    price    = r.get("price", 0)
+    chg_pct  = r.get("price_chg_pct", 0)
+    score    = r.get("score", 0)
+    conf     = r.get("confluence", 0)
+    rsi      = r.get("rsi", 50)
+    arrow    = trend_arrow(chg_pct)
 
-    # Buat label score yang mudah dimengerti
-    if score >= 70:    score_label = "Sangat Bagus"
-    elif score >= 60:  score_label = "Bagus"
-    elif score >= 50:  score_label = "Cukup"
-    elif score >= 40:  score_label = "Lemah"
-    else:              score_label = "Sangat Lemah"
+    # Score label
+    if score >= 75:    score_label = "Sangat Kuat"
+    elif score >= 60:  score_label = "Kuat"
+    elif score >= 45:  score_label = "Sedang"
+    else:              score_label = "Lemah"
 
-    # Interpretasi RSI untuk pemula
-    rsi = r.get("rsi", 50)
-    if rsi >= 70:   rsi_label = f"{esc(rsi)} \\(overbought\\)"
-    elif rsi <= 30: rsi_label = f"{esc(rsi)} \\(oversold\\)"
-    else:           rsi_label = esc(rsi)
+    # RSI label
+    rsi_fmt = fmt_num(rsi, 1)
+    if rsi >= 70:   rsi_info = f"{rsi_fmt} ⚠️ overbought"
+    elif rsi <= 30: rsi_info = f"{rsi_fmt} 💡 oversold"
+    else:           rsi_info = rsi_fmt
 
-    # Trend status (simple)
+    # Trend status
     above_200 = r.get("price", 0) > r.get("ema200", 0)
-    above_50 = r.get("price", 0) > r.get("ema50", 0)
-    st_bull = r.get("st_bull", False)
+    above_50  = r.get("price", 0) > r.get("ema50", 0)
+    st_bull   = r.get("st_bull", False)
+
+    trend_icon = "🟢" if (above_200 and above_50 and st_bull) else \
+                 "🟡" if (above_50) else "🔴"
 
     trend_parts = []
-    if above_200: trend_parts.append("✅ di atas EMA200")
-    else:         trend_parts.append("❌ di bawah EMA200")
-    if above_50:  trend_parts.append("✅ di atas EMA50")
-    else:         trend_parts.append("❌ di bawah EMA50")
-    if st_bull:   trend_parts.append("✅ Supertrend bullish")
-    else:         trend_parts.append("❌ Supertrend bearish")
+    trend_parts.append(("✅" if above_200 else "❌") + f" EMA200 \\(Rp {fmt_rupiah(r.get('ema200'))}\\)")
+    trend_parts.append(("✅" if above_50  else "❌") + f" EMA50  \\(Rp {fmt_rupiah(r.get('ema50'))}\\)")
+    trend_parts.append(("✅" if st_bull   else "❌") + f" Supertrend {'Bullish' if st_bull else 'Bearish'}")
 
     lines = [
-        f"{emoji} *{esc(code)} — {esc(signal)}*",
+        f"{emoji} *{esc(code)}* — *{esc(signal)}*",
+        f"💰 Rp {fmt_rupiah(price)}  {arrow} {fmt_pct(chg_pct)}",
         "",
-        f"💰 Harga: Rp {fmt_rupiah(price)} \\({fmt_pct(chg_pct)}\\)",
-        f"📊 Skor: {esc(score)}/100 \\({esc(score_label)}\\)",
-        f"✅ Confluence: {esc(conf)}/12 indikator setuju",
+        f"📊 *Skor: {esc(score)}/100* — {esc(score_label)}",
+        f"   {_score_bar(score)} {esc(conf)}/12 indikator",
         "",
-        "*📈 Trend:*",
+        f"{trend_icon} *Trend:*",
     ]
     for p in trend_parts:
-        lines.append(f"  {p}")
+        lines.append(f"   {p}")
 
     lines.append("")
-    lines.append(f"*🔍 Momentum:* RSI {rsi_label}")
+    lines.append(f"📉 *Momentum:* RSI {rsi_info}")
 
-    # Level penting
-    sl = r.get("sl")
+    # Level Entry / SL / TP
+    sl  = r.get("sl")
     tp1 = r.get("tp1")
     tp2 = r.get("tp2")
-    rr = r.get("rr")
+    rr  = r.get("rr")
+    best_entry    = r.get("best_entry")
+    best_entry_hi = r.get("best_entry_hi")
 
     if sl and tp1 and price:
-        sl_pct = (sl - price) / price * 100
+        sl_pct  = (sl  - price) / price * 100
         tp1_pct = (tp1 - price) / price * 100
         tp2_pct = (tp2 - price) / price * 100 if tp2 else None
 
         lines.append("")
         lines.append("*🎯 Level Penting:*")
-        lines.append(f"  🎯 Target 1: Rp {fmt_rupiah(tp1)} \\({fmt_pct(tp1_pct)}\\)")
+
+        if best_entry and best_entry_hi:
+            if best_entry != best_entry_hi:
+                entry_str = f"Rp {fmt_rupiah(best_entry)} – {fmt_rupiah(best_entry_hi)}"
+            else:
+                entry_str = f"Rp {fmt_rupiah(best_entry)}"
+            lines.append(f"   🔵 Entry: {entry_str}")
+
+        lines.append(f"   ✅ TP1:   Rp {fmt_rupiah(tp1)} \\({fmt_pct(tp1_pct)}\\)")
         if tp2:
-            lines.append(f"  🎯 Target 2: Rp {fmt_rupiah(tp2)} \\({fmt_pct(tp2_pct)}\\)")
-        lines.append(f"  🛑 Stop Loss: Rp {fmt_rupiah(sl)} \\({fmt_pct(sl_pct)}\\)")
+            lines.append(f"   ✅ TP2:   Rp {fmt_rupiah(tp2)} \\({fmt_pct(tp2_pct)}\\)")
+        lines.append(f"   🛑 SL:    Rp {fmt_rupiah(sl)} \\({fmt_pct(sl_pct)}\\)")
         if rr:
-            lines.append(f"  ⚖️ R:R \\= 1:{esc(rr)}")
+            lines.append(f"   ⚖️ R:R   1:{esc(rr)}")
 
-    # Entry suggestion (kalau ada)
-    best_entry = r.get("best_entry")
-    best_entry_hi = r.get("best_entry_hi")
-    if best_entry and best_entry_hi:
-        if best_entry != best_entry_hi:
-            entry_str = f"Rp {fmt_rupiah(best_entry)} – Rp {fmt_rupiah(best_entry_hi)}"
-        else:
-            entry_str = f"Rp {fmt_rupiah(best_entry)}"
-        lines.append("")
-        lines.append(f"*💡 Zona Entry Ideal:* {entry_str}")
-        reason = r.get("best_entry_reason")
-        if reason:
-            lines.append(f"_{esc(reason)}_")
-
-    # Swing Setup
+    # Swing Setup — ringkas
     sw = r.get("swing_setup")
     if sw and isinstance(sw, dict):
-        setup_name = sw.get("setup_name") or sw.get("setup_type") or "Unknown"
-        quality = sw.get("quality", 0)
-        direction = sw.get("direction", "bullish")
-        hold = sw.get("holding_days")
+        setup_name = sw.get("setup_name") or sw.get("setup_type") or "?"
+        quality    = sw.get("quality", 0)
+        direction  = sw.get("direction", "bullish")
+        hold       = sw.get("holding_days")
+        dir_emoji  = "🟢" if direction == "bullish" else "🔴"
 
-        # Quality label
-        if quality >= 90:   q_label = "Sangat Tinggi"
-        elif quality >= 75: q_label = "Tinggi"
-        elif quality >= 60: q_label = "Sedang"
+        if quality >= 75:   q_label = "Tinggi"
+        elif quality >= 55: q_label = "Sedang"
         else:               q_label = "Rendah"
 
-        dir_emoji = "🟢" if direction == "bullish" else "🔴"
-
         lines.append("")
-        lines.append(f"*🎯 Swing Setup Terdeteksi:*")
-        lines.append(f"  {dir_emoji} *{esc(setup_name)}*")
-        lines.append(f"  Kualitas: {esc(quality)}/100 \\({esc(q_label)}\\)")
-
-        # Holding period estimate
+        lines.append(f"*⚡ Swing Setup:* {dir_emoji} {esc(setup_name)}")
+        lines.append(f"   Kualitas: *{esc(quality)}/100* \\({esc(q_label)}\\)")
         if hold and isinstance(hold, (tuple, list)) and len(hold) >= 2:
-            lines.append(f"  Durasi ideal: {esc(hold[0])}\\-{esc(hold[1])} hari")
-
-        # Checklist (show top 3 passed + 2 failed)
-        checklist = sw.get("checklist", [])
-        if checklist:
-            passed = [c for c in checklist if (c[1] if isinstance(c, (tuple, list)) and len(c) > 1 else False)]
-            failed = [c for c in checklist if not (c[1] if isinstance(c, (tuple, list)) and len(c) > 1 else True)]
-
-            if passed:
-                lines.append(f"  _Checklist lolos_ \\({len(passed)}/{len(checklist)}\\):")
-                for c in passed[:3]:
-                    label = c[0] if isinstance(c, (tuple, list)) else str(c)
-                    lines.append(f"    ✅ {esc(label)}")
+            lines.append(f"   Estimasi hold: {esc(hold[0])}–{esc(hold[1])} hari")
 
     # Warnings
     warnings = r.get("warnings", [])
     if warnings:
         lines.append("")
         lines.append("*⚠️ Perhatian:*")
-        for w in warnings[:3]:
-            lines.append(f"  • {esc(w)}")
+        for w in warnings[:2]:
+            lines.append(f"   • {esc(w)}")
+
+    lines.append("")
+    lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
 
     return "\n".join(lines)
 
 
 def format_signal_detail(r: dict) -> str:
-    """Format signal versi detail/technical.
-
-    Untuk user yang sudah paham istilah teknikal.
-    """
+    """Format signal versi detail/teknikal."""
     if not r:
         return "❌ Data tidak tersedia\\."
 
-    code = r.get("code", "?")
+    code   = r.get("code", "?")
     signal = clean_signal(r.get("signal", ""))
-    emoji = signal_emoji(r.get("signal", ""))
+    emoji  = signal_emoji(r.get("signal", ""))
 
     lines = [
         f"{emoji} *{esc(code)} — {esc(signal)}* \\(Detail\\)",
         "",
-        "*📊 Indikator Teknikal:*",
-        f"`RSI        `: {esc(r.get('rsi'))}",
-        f"`MACD Hist  `: {fmt_num(r.get('macd_hist'), 2)}",
-        f"`ADX        `: {fmt_num(r.get('adx'), 1)} \\+DI:{fmt_num(r.get('pdi'), 1)} \\-DI:{fmt_num(r.get('ndi'), 1)}",
-        f"`EMA20      `: Rp {fmt_rupiah(r.get('ema20'))}",
-        f"`EMA50      `: Rp {fmt_rupiah(r.get('ema50'))}",
-        f"`EMA200     `: Rp {fmt_rupiah(r.get('ema200'))}",
-        f"`BB Upper   `: Rp {fmt_rupiah(r.get('bb_upper'))}",
-        f"`BB Lower   `: Rp {fmt_rupiah(r.get('bb_lower'))}",
-        f"`Supertrend `: {'BULL' if r.get('st_bull') else 'BEAR'} @ Rp {fmt_rupiah(r.get('st_line'))}",
-        f"`PSAR       `: Rp {fmt_rupiah(r.get('psar'))} \\({'bull' if r.get('psar_bull') else 'bear'}\\)",
-        f"`MFI        `: {fmt_num(r.get('mfi'), 1)}",
-        f"`CMF        `: {fmt_num(r.get('cmf'), 3)}",
-        f"`ATR        `: Rp {fmt_rupiah(r.get('atr'))}",
-        f"`Vol Ratio  `: {fmt_num(r.get('vol_ratio'), 2)}x",
+        "*📊 Indikator:*",
+        f"  `RSI       ` {esc(r.get('rsi'))}",
+        f"  `MACD Hist ` {fmt_num(r.get('macd_hist'), 2)}",
+        f"  `ADX       ` {fmt_num(r.get('adx'), 1)}  \\+DI:{fmt_num(r.get('pdi'),1)}  \\-DI:{fmt_num(r.get('ndi'),1)}",
+        f"  `EMA 20    ` Rp {fmt_rupiah(r.get('ema20'))}",
+        f"  `EMA 50    ` Rp {fmt_rupiah(r.get('ema50'))}",
+        f"  `EMA 200   ` Rp {fmt_rupiah(r.get('ema200'))}",
+        f"  `BB Upper  ` Rp {fmt_rupiah(r.get('bb_upper'))}",
+        f"  `BB Lower  ` Rp {fmt_rupiah(r.get('bb_lower'))}",
+        f"  `Supertrend` {'🟢 BULL' if r.get('st_bull') else '🔴 BEAR'} @ Rp {fmt_rupiah(r.get('st_line'))}",
+        f"  `PSAR      ` Rp {fmt_rupiah(r.get('psar'))} \\({'bull' if r.get('psar_bull') else 'bear'}\\)",
+        f"  `MFI       ` {fmt_num(r.get('mfi'), 1)}",
+        f"  `CMF       ` {fmt_num(r.get('cmf'), 3)}",
+        f"  `ATR       ` Rp {fmt_rupiah(r.get('atr'))}",
+        f"  `Vol Ratio ` {fmt_num(r.get('vol_ratio'), 2)}x",
     ]
 
     # Confluence breakdown
     cb = r.get("confluence_breakdown", [])
     if cb:
         lines.append("")
-        lines.append("*✅ Confluence Checklist:*")
+        lines.append("*✅ Confluence:*")
         for item in cb:
             if isinstance(item, dict):
                 passed = item.get("passed")
-                label = item.get("label", "")
+                label  = item.get("label", "")
             else:
-                # tuple format
-                label = item[0] if len(item) > 0 else ""
+                label  = item[0] if len(item) > 0 else ""
                 passed = item[1] if len(item) > 1 else False
             icon = "✅" if passed else "❌"
             lines.append(f"  {icon} {esc(label)}")
@@ -286,10 +266,9 @@ def format_signal_detail(r: dict) -> str:
     sw = r.get("swing_setup")
     if sw:
         lines.append("")
-        lines.append("*🎯 Swing Setup:*")
-        lines.append(f"  {esc(sw.get('setup_name', '?'))} \\(Q\\={esc(sw.get('quality', 0))}\\)")
+        lines.append("*⚡ Swing Setup:*")
+        lines.append(f"  {esc(sw.get('setup_name', '?'))} — Q:{esc(sw.get('quality', 0))}/100")
 
-    # Risk
     risk_level = r.get("risk_level")
     risk_score = r.get("risk_score")
     if risk_level:
@@ -300,63 +279,236 @@ def format_signal_detail(r: dict) -> str:
 
 
 def format_price(r: dict) -> str:
-    """Format pesan /price — info harga ringkas."""
+    """Format pesan /price."""
     if not r:
         return "❌ Data tidak tersedia\\."
 
-    code = r.get("code", "?").upper()
-    price = r.get("price", 0)
-    chg = r.get("change", 0)
-    pct = r.get("pct", 0)
+    code   = r.get("code", "?").upper()
+    price  = r.get("price", 0)
+    chg    = r.get("change", 0)
+    pct    = r.get("pct", 0)
     volume = r.get("volume", 0)
-    arrow = trend_arrow(pct)
+    arrow  = trend_arrow(pct)
+
+    chg_str = f"\\+{fmt_rupiah(chg)}" if chg and chg > 0 else fmt_rupiah(chg)
 
     lines = [
-        f"*{esc(code)}* {arrow}",
-        f"💰 Rp {fmt_rupiah(price)}",
-        f"{fmt_pct(pct)} \\(Rp {fmt_rupiah(chg) if chg else '0'}\\)",
+        f"*{esc(code)}*",
+        f"💰 Rp *{fmt_rupiah(price)}*  {arrow} {fmt_pct(pct)} \\({chg_str}\\)",
     ]
     if volume:
         vol_m = volume / 1_000_000
-        lines.append(f"📊 Volume: {fmt_num(vol_m, 1)}M")
+        if vol_m >= 1_000:
+            lines.append(f"📊 Volume: {fmt_num(vol_m / 1_000, 2)}M lot")
+        else:
+            lines.append(f"📊 Volume: {fmt_num(vol_m, 1)}jt lot")
+
+    lines.append("")
+    lines.append("_Ketik /signal untuk analisis lengkap_")
     return "\n".join(lines)
 
 
 def format_regime(d: dict) -> str:
-    """Format market regime info."""
+    """Format market regime — lebih informatif."""
     if not d:
         return "❌ Data regime tidak tersedia\\."
 
-    regime = d.get("regime", "UNKNOWN")
-    desc = d.get("desc", "")
-    ihsg = d.get("ihsg", 0)
-    ema50 = d.get("ema50", 0)
-    ema200 = d.get("ema200", 0)
-    adx = d.get("adx", 0)
+    regime  = d.get("regime", "UNKNOWN")
+    desc    = d.get("desc", "")
+    ihsg    = d.get("ihsg", 0)
+    ema50   = d.get("ema50", 0)
+    ema200  = d.get("ema200", 0)
+    adx     = d.get("adx", 0)
+    r_emoji = _regime_emoji(regime)
+
+    # Regime-specific guidance
+    guidance = {
+        "STRONG BULL": "✅ Waktu terbaik untuk swing trading bullish\\. Prioritaskan setup breakout \\& pullback uptrend\\.",
+        "BULL":        "✅ Kondisi pasar mendukung\\. Fokus setup bullish, hindari counter\\-trend\\.",
+        "SIDEWAYS":    "🟡 Pasar konsolidasi\\. Tunggu breakout konfirmasi atau trade range dengan SL ketat\\.",
+        "KOREKSI":     "🟠 Pasar sedang koreksi\\. Tunggu konfirmasi reversal sebelum masuk posisi baru\\.",
+        "BEAR":        "🔴 Hati\\-hati\\. Kurangi eksposur, perkecil ukuran posisi, prioritaskan cash\\.",
+    }.get(regime.upper(), "Pantau kondisi pasar sebelum mengambil posisi\\.")
+
+    above_50  = ihsg > ema50  if ema50  else False
+    above_200 = ihsg > ema200 if ema200 else False
 
     lines = [
-        f"*📊 Market Regime: {esc(regime)}*",
+        f"*🌏 Market Regime IHSG*",
         "",
+        f"{r_emoji} *Kondisi: {esc(regime)}*",
         f"_{esc(desc)}_",
         "",
-        f"*IHSG:* Rp {fmt_rupiah(ihsg)}",
-        f"*EMA 50:* Rp {fmt_rupiah(ema50)}",
-        f"*EMA 200:* Rp {fmt_rupiah(ema200)}",
-        f"*ADX:* {fmt_num(adx, 1)}",
+        f"*📊 IHSG:* {fmt_rupiah(ihsg)}",
+        f"   {'✅' if above_50  else '❌'} vs EMA50:  Rp {fmt_rupiah(ema50)}",
+        f"   {'✅' if above_200 else '❌'} vs EMA200: Rp {fmt_rupiah(ema200)}",
+        f"   📐 ADX: {fmt_num(adx, 1)} \\({'Trending' if adx >= 20 else 'Sideways'}\\)",
+        "",
+        f"*💡 Strategi:*",
+        f"   {guidance}",
     ]
     return "\n".join(lines)
 
 
+def format_scan_results(results: list, sektor: str = None) -> str:
+    """Format hasil scan — ringkas dan actionable."""
+    if not results:
+        return f"❌ Tidak ada data untuk _{esc(sektor or 'all')}_\\."
+
+    sorted_r = sorted(results, key=lambda x: x.get("score", 0), reverse=True)
+
+    strong_buy  = [r for r in sorted_r if "STRONG BUY"  in r.get("signal", "").upper()]
+    buy         = [r for r in sorted_r if "BUY"         in r.get("signal", "").upper() and "STRONG" not in r.get("signal", "").upper()]
+    netral      = [r for r in sorted_r if "NETRAL"      in r.get("signal", "").upper()]
+    sell        = [r for r in sorted_r if "SELL"        in r.get("signal", "").upper() and "STRONG" not in r.get("signal", "").upper()]
+    strong_sell = [r for r in sorted_r if "STRONG SELL" in r.get("signal", "").upper()]
+
+    total = len(results)
+    bullish_pct = round((len(strong_buy) + len(buy)) / total * 100) if total else 0
+
+    lines = [
+        f"*🔍 Scan: {esc(sektor or 'Semua Saham')}*",
+        f"_{esc(total)} saham  ·  {esc(bullish_pct)}% bullish_",
+        "",
+    ]
+
+    def add_group(label, emoji, group, max_show=6):
+        if not group:
+            return
+        lines.append(f"{emoji} *{esc(label)}* \\({esc(len(group))}\\)")
+        for r in group[:max_show]:
+            code  = r.get("code", "?")
+            price = r.get("price", 0)
+            pct   = r.get("price_chg_pct", 0)
+            score = r.get("score", 0)
+            arrow = "▲" if pct > 0 else ("▼" if pct < 0 else "─")
+            lines.append(
+                f"  *{esc(code)}*  Rp {fmt_rupiah(price)} {esc(arrow)}{fmt_pct(abs(pct), with_sign=False)}  _{esc(score)}pt_"
+            )
+        lines.append("")
+
+    add_group("STRONG BUY",  "🟢", strong_buy)
+    add_group("BUY",         "🟩", buy)
+    add_group("SELL",        "🟥", sell)
+    add_group("STRONG SELL", "🔴", strong_sell)
+
+    if not (strong_buy or buy or sell or strong_sell):
+        lines.append("🟡 Semua saham dalam kondisi NETRAL")
+
+    lines.append("_Ketik /signal KODE untuk analisis lengkap_")
+    return "\n".join(lines)
+
+
+def format_fundamental(r: dict, fa: dict) -> str:
+    """Format FA untuk /fa."""
+    if not r or not fa:
+        return "❌ Data fundamental tidak tersedia\\."
+
+    code    = r.get("code", "?").upper()
+    score   = fa.get("score", 0)
+    verdict = fa.get("verdict", "").replace("**", "")
+
+    if score >= 75:    grade, g_emoji = "A", "🟢"
+    elif score >= 60:  grade, g_emoji = "B", "🟩"
+    elif score >= 45:  grade, g_emoji = "C", "🟡"
+    elif score >= 30:  grade, g_emoji = "D", "🟠"
+    else:              grade, g_emoji = "E", "🔴"
+
+    lines = [
+        f"*📊 Fundamental: {esc(code)}*",
+        "",
+        f"{g_emoji} *Score: {esc(score)}/100 \\(Grade {esc(grade)}\\)*",
+        f"_{esc(verdict)}_",
+        "",
+    ]
+
+    def row(label, val, decimals=2, suffix=""):
+        if val is None:
+            return f"  {esc(label):16} \\-"
+        return f"  {esc(label):16} {fmt_num(val, decimals)}{esc(suffix)}"
+
+    def row_pct(label, val):
+        if val is None:
+            return f"  {esc(label):16} \\-"
+        return f"  {esc(label):16} {fmt_pct(val * 100, with_sign=False)}"
+
+    lines.append("*💰 Valuasi:*")
+    lines.append(row("P/E",       r.get("pe"),       1, "x"))
+    lines.append(row("P/B",       r.get("pb"),       2, "x"))
+    if r.get("peg"):
+        lines.append(row("PEG",   r.get("peg"),      2, "x"))
+    if r.get("ev_ebitda"):
+        lines.append(row("EV/EBITDA", r.get("ev_ebitda"), 1, "x"))
+
+    lines.append("")
+    lines.append("*🏆 Profitabilitas:*")
+    lines.append(row_pct("ROE",        r.get("roe")))
+    lines.append(row_pct("ROA",        r.get("roa")))
+    lines.append(row_pct("Net Margin", r.get("net_margin")))
+
+    lines.append("")
+    lines.append("*🛡 Kesehatan:*")
+    if r.get("de_ratio"):
+        lines.append(row("D/E Ratio",     r.get("de_ratio"),     2, "x"))
+    if r.get("current_ratio"):
+        lines.append(row("Current Ratio", r.get("current_ratio"), 2, "x"))
+
+    if r.get("div_yield"):
+        lines.append("")
+        lines.append("*💸 Dividen:*")
+        lines.append(row_pct("Yield",        r.get("div_yield")))
+        if r.get("payout_ratio"):
+            lines.append(row_pct("Payout Ratio", r.get("payout_ratio")))
+
+    graham = r.get("graham")
+    if graham:
+        price = r.get("price", 0)
+        lines.append("")
+        lines.append("*🧮 Graham Number:*")
+        lines.append(f"  Nilai wajar: Rp {fmt_rupiah(graham)}")
+        if price and graham:
+            mos = (graham - price) / graham * 100
+            status = "UNDERVALUE ✅" if price < graham else "OVERVALUE ❌"
+            lines.append(f"  Margin of Safety: {fmt_pct(mos)} — {esc(status)}")
+
+    lines.append("")
+    lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
+    return "\n".join(lines)
+
+
+def format_news(news_list: list, source: str = "all") -> str:
+    """Format daftar berita."""
+    if not news_list:
+        return "❌ Tidak ada berita tersedia\\."
+
+    source_label = {"global": "Global", "id": "Indonesia", "all": "Semua"}.get(source, source)
+    lines = [f"*📰 Berita {esc(source_label)}*", ""]
+
+    for i, n in enumerate(news_list[:8], 1):
+        title     = n.get("title", "")
+        publisher = n.get("publisher", "")
+        link      = n.get("link", "")
+        if len(title) > 90:
+            title = title[:87] + "..."
+        if link:
+            lines.append(f"{i}\\. [{esc(title)}]({link})")
+        else:
+            lines.append(f"{i}\\. {esc(title)}")
+        if publisher:
+            lines.append(f"   _{esc(publisher)}_")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def format_ihsg(d: dict) -> str:
-    """Format IHSG info — gabungan regime + macro."""
+    """Format IHSG info ringkas."""
     if not d:
         return "❌ Data IHSG tidak tersedia\\."
-
     price = d.get("price", 0)
-    pct = d.get("pct", 0)
-    chg = d.get("change", 0)
+    pct   = d.get("pct", 0)
+    chg   = d.get("change", 0)
     arrow = trend_arrow(pct)
-
     lines = [
         f"*📊 IHSG* {arrow}",
         f"💰 {fmt_rupiah(price)}",
@@ -369,7 +521,6 @@ def format_macro(m: dict) -> str:
     """Format macro data — IHSG, USDIDR, Gold, Oil."""
     if not m:
         return "❌ Data makro tidak tersedia\\."
-
     lines = ["*🌏 Pasar Global & Makro*", ""]
 
     def add_item(label, key, prefix="", decimals=0):
@@ -382,155 +533,8 @@ def format_macro(m: dict) -> str:
             f"\\({fmt_pct(d.get('pct'))}\\)"
         )
 
-    add_item("IHSG", "IHSG", "", 0)
-    add_item("USD/IDR", "USDIDR", "", 0)
-    add_item("Gold", "GOLD", "$", 2)
-    add_item("Oil Brent", "OIL", "$", 2)
-
-    return "\n".join(lines)
-
-
-def format_scan_results(results: list, sektor: str = None) -> str:
-    """Format hasil scan — top signals."""
-    if not results:
-        return f"❌ Tidak ada data untuk sektor _{esc(sektor or 'all')}_\\."
-
-    # Sort by score descending
-    sorted_r = sorted(results, key=lambda x: x.get("score", 0), reverse=True)
-
-    header = f"*🔍 Scan Sektor: {esc(sektor or 'Semua')}*\n{esc(len(results))} saham dianalisis\n"
-
-    # Group by signal
-    strong_buy = [r for r in sorted_r if "STRONG BUY" in (r.get("signal", "")).upper()]
-    buy = [r for r in sorted_r if "BUY" in (r.get("signal", "")).upper() and "STRONG" not in (r.get("signal", "")).upper()]
-    sell = [r for r in sorted_r if "SELL" in (r.get("signal", "")).upper() and "STRONG" not in (r.get("signal", "")).upper()]
-    strong_sell = [r for r in sorted_r if "STRONG SELL" in (r.get("signal", "")).upper()]
-
-    lines = [header]
-
-    def add_group(label, emoji, group):
-        if not group:
-            return
-        lines.append(f"\n{emoji} *{esc(label)}* \\({esc(len(group))}\\):")
-        for r in group[:8]:  # max 8 per group
-            code = r.get("code", "?")
-            price = r.get("price", 0)
-            pct = r.get("price_chg_pct", 0)
-            score = r.get("score", 0)
-            lines.append(
-                f"  • *{esc(code)}* — Rp {fmt_rupiah(price)} "
-                f"\\({fmt_pct(pct)}\\) · skor {esc(score)}"
-            )
-
-    add_group("STRONG BUY", "🟢", strong_buy)
-    add_group("BUY", "🟩", buy)
-    add_group("SELL", "🟥", sell)
-    add_group("STRONG SELL", "🔴", strong_sell)
-
-    if not (strong_buy or buy or sell or strong_sell):
-        lines.append("\n🟡 Semua saham dalam kondisi NETRAL")
-
-    return "\n".join(lines)
-
-
-def format_fundamental(r: dict, fa: dict) -> str:
-    """Format FA untuk /fa."""
-    if not r or not fa:
-        return "❌ Data fundamental tidak tersedia\\."
-
-    code = r.get("code", "?").upper()
-    score = fa.get("score", 0)
-    verdict_raw = fa.get("verdict", "")
-    # Clean verdict from markdown (source uses **)
-    verdict = verdict_raw.replace("**", "")
-
-    if score >= 70:   grade = "A"
-    elif score >= 55: grade = "B"
-    elif score >= 40: grade = "C"
-    elif score >= 25: grade = "D"
-    else:             grade = "E"
-
-    lines = [
-        f"*📊 Fundamental: {esc(code)}*",
-        "",
-        f"*Score:* {esc(score)}/100 \\(Grade {esc(grade)}\\)",
-        f"_{esc(verdict)}_",
-        "",
-        "*💰 Valuasi:*",
-    ]
-
-    def row(label, val, decimals=2, prefix="", suffix=""):
-        if val is None:
-            return f"  {esc(label)}: \\-"
-        return f"  {esc(label)}: {esc(prefix)}{fmt_num(val, decimals)}{esc(suffix)}"
-
-    def row_pct(label, val):
-        if val is None:
-            return f"  {esc(label)}: \\-"
-        return f"  {esc(label)}: {fmt_pct(val * 100, with_sign=False)}"
-
-    lines.append(row("P/E", r.get("pe"), 1))
-    lines.append(row("P/B", r.get("pb"), 2))
-    if r.get("peg"):
-        lines.append(row("PEG", r.get("peg"), 2))
-    if r.get("ev_ebitda"):
-        lines.append(row("EV/EBITDA", r.get("ev_ebitda"), 1))
-
-    lines.append("")
-    lines.append("*🏆 Profitabilitas:*")
-    lines.append(row_pct("ROE", r.get("roe")))
-    lines.append(row_pct("ROA", r.get("roa")))
-    lines.append(row_pct("Net Margin", r.get("net_margin")))
-
-    lines.append("")
-    lines.append("*🛡️ Kesehatan:*")
-    if r.get("de_ratio"):
-        lines.append(row("D/E Ratio", r.get("de_ratio"), 2))
-    if r.get("current_ratio"):
-        lines.append(row("Current Ratio", r.get("current_ratio"), 2))
-
-    if r.get("div_yield"):
-        lines.append("")
-        lines.append("*💸 Dividen:*")
-        lines.append(row_pct("Dividend Yield", r.get("div_yield")))
-        if r.get("payout_ratio"):
-            lines.append(row_pct("Payout Ratio", r.get("payout_ratio")))
-
-    graham = r.get("graham")
-    if graham:
-        lines.append("")
-        lines.append("*🧮 Graham Number:*")
-        lines.append(f"  Nilai wajar: Rp {fmt_rupiah(graham)}")
-        price = r.get("price", 0)
-        if price and graham:
-            mos = (graham - price) / graham * 100
-            status = "UNDERVALUE ✅" if price < graham else "OVERVALUE ❌"
-            lines.append(f"  MoS: {fmt_pct(mos)} \\({esc(status)}\\)")
-
-    return "\n".join(lines)
-
-
-def format_news(news_list: list, source: str = "all") -> str:
-    """Format daftar berita."""
-    if not news_list:
-        return "❌ Tidak ada berita tersedia\\."
-
-    source_label = {"global": "Global", "id": "Indonesia", "all": "Semua"}.get(source, source)
-    lines = [f"*📰 Berita {esc(source_label)}*", ""]
-
-    for i, n in enumerate(news_list[:10], 1):
-        title = n.get("title", "")
-        publisher = n.get("publisher", "")
-        link = n.get("link", "")
-        # Truncate title
-        if len(title) > 100:
-            title = title[:97] + "..."
-        if link:
-            lines.append(f"{i}\\. [{esc(title)}]({link})")
-        else:
-            lines.append(f"{i}\\. {esc(title)}")
-        if publisher:
-            lines.append(f"   _{esc(publisher)}_")
-        lines.append("")
-
+    add_item("IHSG",      "IHSG",   "",  0)
+    add_item("USD/IDR",   "USDIDR", "",  0)
+    add_item("Gold",      "GOLD",   "$", 2)
+    add_item("Oil Brent", "OIL",    "$", 2)
     return "\n".join(lines)
