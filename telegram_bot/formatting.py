@@ -508,18 +508,20 @@ def format_swing(r: dict) -> str:
     elif quality >= 55: q_label = "Sedang"
     else:               q_label = "Rendah"
 
-    sltp  = swing_build.get("sltp", {}) if swing_build else {}
-    entry = sltp.get("entry") or setup.get("entry", 0)
-    sl    = sltp.get("sl", 0)
-    tp1   = sltp.get("tp1", 0)
-    tp2   = sltp.get("tp2", 0)
-    rr    = sltp.get("rr", "?")
+    sltp         = swing_build.get("sltp", {}) if swing_build else {}
+    entry        = sltp.get("entry") or setup.get("entry", 0)
+    sl           = sltp.get("sl", 0)
+    tp1          = sltp.get("tp1", 0)
+    tp2          = sltp.get("tp2", 0)
+    rr           = sltp.get("rr", "?")
+    entry_zone_lo = setup.get("entry_zone_lo")
+    entry_zone_hi = setup.get("entry_zone_hi")
 
     # Cap TP2: tidak lebih dari 3x jarak entry→TP1 (hindari target tidak realistis)
     if tp2 and tp1 and entry:
         max_tp2 = entry + (tp1 - entry) * 3
         if tp2 > max_tp2:
-            tp2 = None   # sembunyikan TP2 yang tidak realistis
+            tp2 = None
 
     lines.append(f"*{dir_emoji} {esc(setup_name)}*")
     lines.append(f"📊 Kualitas: *{quality}/100* \\({esc(q_label)}\\)")
@@ -528,7 +530,20 @@ def format_swing(r: dict) -> str:
     if entry and sl and tp1:
         lines.append("")
         lines.append("*🎯 Level Trading:*")
-        lines.append(f"  🔵 Entry:  Rp {fmt_rupiah(entry)}")
+
+        # Zona entry — lebih informatif dari satu titik harga
+        if entry_zone_lo and entry_zone_hi and entry_zone_lo != entry_zone_hi:
+            # Pastikan lo < hi (bearish setup bisa terbalik)
+            ez_lo = min(entry_zone_lo, entry_zone_hi)
+            ez_hi = max(entry_zone_lo, entry_zone_hi)
+            if ez_lo == ez_hi or ez_hi >= entry * 1.05:
+                # Zone terlalu lebar atau sama dengan harga — tampilkan entry biasa
+                lines.append(f"  🔵 Entry:  Rp {fmt_rupiah(entry)}")
+            else:
+                lines.append(f"  🔵 Entry:  Rp {fmt_rupiah(ez_lo)} – {fmt_rupiah(ez_hi)}")
+        else:
+            lines.append(f"  🔵 Entry:  Rp {fmt_rupiah(entry)}")
+
         tp1_pct = (tp1 - entry) / entry * 100 if entry else 0
         lines.append(f"  ✅ TP1:   Rp {fmt_rupiah(tp1)} \\(\\+{fmt_num(tp1_pct, 1)}%\\)")
         if tp2:
