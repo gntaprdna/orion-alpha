@@ -235,7 +235,7 @@ async def cmd_adminstats(update: Update, context):
     pro     = stats["pro"]
 
     # Revenue estimate
-    revenue = (starter * 39000) + (pro * 99000)
+    revenue = (starter * 49000) + (pro * 99000)
 
     await update.message.reply_text(
         f"📊 *Statistik Subscriber*\n\n"
@@ -244,5 +244,42 @@ async def cmd_adminstats(update: Update, context):
         f"⭐ Starter: {starter}\n"
         f"💎 Pro: {pro}\n\n"
         f"💰 Est\\. MRR: *Rp {revenue:,.0f}*",
+        parse_mode=ParseMode.MARKDOWN_V2,
+    )
+
+
+# ── /cachestats ───────────────────────────────────────────────────────────────
+async def cmd_cachestats(update: Update, context):
+    """Lihat cache hit rate dan ukuran cache."""
+    if not await _check_admin(update):
+        return
+
+    from core.cache import cache_stats
+    s = cache_stats()
+    await update.message.reply_text(
+        f"🗄 *Cache Stats*\n\n"
+        f"✅ Hits:    *{s['hits']}*\n"
+        f"❌ Misses:  *{s['misses']}*\n"
+        f"📈 Hit rate: *{s['hit_rate_pct']}%*\n\n"
+        f"📦 Entries:\n"
+        f"  signal:      {s['signal']}\n"
+        f"  regime:      {s['regime']}\n"
+        f"  macro:       {s['macro']}\n"
+        f"  fundamental: {s['fundamental']}\n"
+        f"  backtest:    {s['backtest']}",
+        parse_mode=ParseMode.MARKDOWN_V2,
+    )
+
+
+# ── /clearcache ───────────────────────────────────────────────────────────────
+async def cmd_clearcache(update: Update, context):
+    """Hapus semua cache (force refresh data)."""
+    if not await _check_admin(update):
+        return
+
+    from core.cache import invalidate_all
+    invalidate_all()
+    await update.message.reply_text(
+        "🗑 Cache berhasil dihapus\\. Data akan di\\-fetch ulang dari yfinance\\.",
         parse_mode=ParseMode.MARKDOWN_V2,
     )

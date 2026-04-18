@@ -9,6 +9,7 @@ from telegram.ext import ContextTypes
 
 from core.fundamental import get_fundamental, analyze_fundamental
 from core.data import get_global_news, get_indonesia_news, get_emiten_news
+from core.cache import cached_fundamental
 from core import saas
 
 from telegram_bot.formatting import (
@@ -52,7 +53,7 @@ async def cmd_fa(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     loop = asyncio.get_event_loop()
     try:
-        r = await loop.run_in_executor(None, get_fundamental, code)
+        r = await loop.run_in_executor(None, cached_fundamental, code)
     except Exception as e:
         await update.message.reply_text(
             f"❌ Error: {esc(str(e)[:100])}",
@@ -92,7 +93,7 @@ async def callback_fa(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await query.message.chat.send_action("typing")
     loop = asyncio.get_event_loop()
-    r = await loop.run_in_executor(None, get_fundamental, code)
+    r = await loop.run_in_executor(None, cached_fundamental, code)
     if not r:
         await query.message.reply_text(
             f"❌ Data fundamental tidak tersedia untuk *{esc(code)}*\\.",

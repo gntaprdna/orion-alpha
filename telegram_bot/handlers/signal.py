@@ -11,6 +11,7 @@ from telegram.ext import ContextTypes
 from core.signal_engine import generate_signal
 from core.charts import generate_chart, generate_full_chart
 from core.data import get_price, get_macro
+from core.cache import cached_signal, cached_macro
 from core import saas
 
 from telegram_bot.formatting import (
@@ -55,7 +56,7 @@ async def cmd_signal(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Run signal analysis in thread (it's CPU/IO heavy)
     loop = asyncio.get_event_loop()
     try:
-        r = await loop.run_in_executor(None, generate_signal, code)
+        r = await loop.run_in_executor(None, cached_signal, code)
     except Exception as e:
         await update.message.reply_text(
             f"❌ Error menganalisis *{esc(code)}*: {esc(str(e)[:100])}",
@@ -229,7 +230,7 @@ async def cmd_ihsg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     loop = asyncio.get_event_loop()
     # Use get_macro — gives IHSG + USDIDR + Gold + Oil
     try:
-        m = await loop.run_in_executor(None, get_macro)
+        m = await loop.run_in_executor(None, cached_macro)
     except Exception as e:
         await update.message.reply_text(
             f"❌ Error ambil data: {esc(str(e)[:100])}",
@@ -286,7 +287,7 @@ async def callback_signal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await query.message.chat.send_action("typing")
     loop = asyncio.get_event_loop()
-    r = await loop.run_in_executor(None, generate_signal, code)
+    r = await loop.run_in_executor(None, cached_signal, code)
 
     if r is None:
         await query.edit_message_text(
@@ -388,7 +389,7 @@ async def callback_detail(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await query.message.chat.send_action("typing")
     loop = asyncio.get_event_loop()
-    r = await loop.run_in_executor(None, generate_signal, code)
+    r = await loop.run_in_executor(None, cached_signal, code)
 
     if r is None:
         await query.message.reply_text(
@@ -421,7 +422,7 @@ async def callback_swing(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await query.message.chat.send_action("typing")
     loop = asyncio.get_event_loop()
-    r = await loop.run_in_executor(None, generate_signal, code)
+    r = await loop.run_in_executor(None, cached_signal, code)
 
     if r is None:
         await query.message.reply_text(
@@ -504,7 +505,7 @@ async def callback_sr(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await query.message.chat.send_action("typing")
     loop = asyncio.get_event_loop()
-    r = await loop.run_in_executor(None, generate_signal, code)
+    r = await loop.run_in_executor(None, cached_signal, code)
 
     if r is None:
         await query.message.reply_text(

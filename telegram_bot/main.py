@@ -18,7 +18,7 @@ from telegram.ext import (
     filters, ContextTypes,
 )
 from telegram_bot.config import TELEGRAM_TOKEN, BOT_NAME, BOT_VERSION
-from telegram_bot.handlers import basic, signal, market, fundamental, admin
+from telegram_bot.handlers import basic, signal, market, fundamental, admin, group
 from telegram_bot.handlers import analysis, edu
 from telegram_bot.broadcast import run_swing_broadcast
 
@@ -32,16 +32,6 @@ logging.basicConfig(
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
-
-
-# ── Group command handler — redirect ke private chat ─────────────────────────
-async def cmd_group_redirect(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Kalau command dipakai di grup, balas dengan link ke private chat."""
-    bot_username = context.bot.username
-    await update.message.reply_text(
-        f"👋 Halo! Saya hanya melayani pesan personal.\n\n"
-        f"Chat langsung dengan saya di sini 👉 @{bot_username}"
-    )
 
 
 # ── Global error handler ─────────────────────────────────────────────────────
@@ -80,6 +70,8 @@ def main():
     app.add_handler(CommandHandler("checkuser",     admin.cmd_checkuser,     filters=_private))
     app.add_handler(CommandHandler("listusers",     admin.cmd_listusers,     filters=_private))
     app.add_handler(CommandHandler("adminstats",    admin.cmd_adminstats,    filters=_private))
+    app.add_handler(CommandHandler("cachestats",    admin.cmd_cachestats,    filters=_private))
+    app.add_handler(CommandHandler("clearcache",    admin.cmd_clearcache,    filters=_private))
 
     # Signal / Chart / Price / IHSG
     app.add_handler(CommandHandler("signal", signal.cmd_signal, filters=_private))
@@ -120,9 +112,9 @@ def main():
     # ── Unknown command fallback (private only) ──────────────────────────
     app.add_handler(MessageHandler(filters.COMMAND & _private, basic.cmd_unknown))
 
-    # ── Group redirect — balas command di grup dengan link ke DM ─────────
+    # ── Group handler — proses command & kirim hasil ke DM user ─────────
     _group = filters.ChatType.GROUPS
-    app.add_handler(MessageHandler(filters.COMMAND & _group, cmd_group_redirect))
+    app.add_handler(MessageHandler(filters.COMMAND & _group, group.cmd_group_handler))
 
     # ── Error handler ────────────────────────────────────────────────────
     app.add_error_handler(error_handler)

@@ -12,6 +12,7 @@ from core.signal_engine import generate_signal
 from core.fundamental import get_fundamental, analyze_fundamental
 from core.backtest import run_backtest_json
 from core.config import WATCHLIST_FLAT, WIB
+from core.cache import cached_signal, cached_fundamental, cached_backtest
 from core import saas
 
 from telegram_bot.formatting import esc, fmt_rupiah, fmt_pct
@@ -55,7 +56,7 @@ async def cmd_swing(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     loop = asyncio.get_event_loop()
     try:
-        r = await loop.run_in_executor(None, generate_signal, code)
+        r = await loop.run_in_executor(None, cached_signal, code)
     except Exception as e:
         await update.message.reply_text(
             f"❌ Error: {esc(str(e)[:100])}", parse_mode=ParseMode.MARKDOWN_V2
@@ -165,7 +166,7 @@ async def cmd_sizing(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.chat.send_action("typing")
 
     loop = asyncio.get_event_loop()
-    r = await loop.run_in_executor(None, generate_signal, code)
+    r = await loop.run_in_executor(None, cached_signal, code)
     if r is None:
         await update.message.reply_text(
             f"❌ Data tidak tersedia untuk *{esc(code)}*\\.",
@@ -250,7 +251,7 @@ async def cmd_fascan(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     async def _analyze_one(code):
         try:
-            r  = await loop.run_in_executor(None, get_fundamental, code)
+            r  = await loop.run_in_executor(None, cached_fundamental, code)
             if not r:
                 return None
             fa = await loop.run_in_executor(None, analyze_fundamental, r)
@@ -334,7 +335,7 @@ async def cmd_backtest(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     loop = asyncio.get_event_loop()
     try:
-        bt = await loop.run_in_executor(None, run_backtest_json, code, period)
+        bt = await loop.run_in_executor(None, cached_backtest, code, period)
     except Exception as e:
         await info.edit_text(
             f"❌ Error backtest: {esc(str(e)[:100])}", parse_mode=ParseMode.MARKDOWN_V2

@@ -10,6 +10,7 @@ from telegram.ext import ContextTypes
 from core.market import get_market_regime
 from core.signal_engine import generate_signal
 from core.config import WATCHLIST, WATCHLIST_FLAT
+from core.cache import cached_signal, cached_regime
 from core import saas
 
 from telegram_bot.formatting import (
@@ -27,7 +28,7 @@ async def cmd_regime(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     loop = asyncio.get_event_loop()
     try:
-        r = await loop.run_in_executor(None, get_market_regime)
+        r = await loop.run_in_executor(None, cached_regime)
     except Exception as e:
         await update.message.reply_text(
             f"❌ Error: {esc(str(e)[:100])}",
@@ -141,7 +142,7 @@ async def _do_scan(message, sektor_input: str, is_callback: bool = False):
     # Run signals in parallel
     async def analyze_one(code):
         try:
-            return await loop.run_in_executor(None, generate_signal, code)
+            return await loop.run_in_executor(None, cached_signal, code)
         except Exception:
             return None
 
