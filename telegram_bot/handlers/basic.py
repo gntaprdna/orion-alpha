@@ -1,4 +1,4 @@
-"""telegram_bot.handlers.basic — /start, /help, /ping
+"""telegram_bot.handlers.basic — /start, /help, /ping, /upgrade, /status
 
 Command dasar untuk onboarding user.
 """
@@ -6,7 +6,8 @@ from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
 
-from telegram_bot.config import BOT_NAME, BOT_VERSION
+from core import saas
+from telegram_bot.config import BOT_NAME, BOT_VERSION, PAYMENT_REKENING, PAYMENT_QRIS
 from telegram_bot.formatting import esc
 from telegram_bot.keyboards import help_keyboard
 
@@ -15,9 +16,12 @@ from telegram_bot.keyboards import help_keyboard
 # /start
 # ═══════════════════════════════════════════════════════════════════════════════
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Welcome message."""
+    """Welcome message + auto-register user."""
     user = update.effective_user
     name = user.first_name if user else "Trader"
+    # Auto-register ke DB
+    if user:
+        saas.ensure_user(user.id, user.username or user.first_name or "")
 
     msg = f"""👋 Halo *{esc(name)}*\\!
 
@@ -145,6 +149,29 @@ HELP_NEWS = """📰 *Berita Pasar*
 Filter sumber via tombol inline\\.
 """
 
+HELP_PREMIUM = """💎 *Paket Langganan*
+
+*🆓 Free \\(gratis\\)*
+• /price, /ihsg, /regime, /news — unlimited
+• /signal — max 3x per hari
+• /scan — per sektor \\(bukan semua\\)
+• /chart, /fa — tidak tersedia
+
+*⭐ Starter — Rp 39\\.000/bulan*
+• Semua fitur Free \\+
+• /signal — unlimited
+• /chart — unlock
+• /scan — semua sektor
+• /fa — unlock
+
+*💎 Pro — Rp 99\\.000/bulan*
+• Semua fitur Starter \\+
+• /backtest — unlock \\(Phase 2\\)
+
+Ketik /upgrade untuk info cara berlangganan\\.
+Ketik /status untuk cek paket aktif kamu\\.
+"""
+
 
 async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Show help menu with category buttons."""
@@ -168,6 +195,7 @@ async def callback_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "fundamental":  HELP_FUNDAMENTAL,
         "screener":     HELP_SCREENER,
         "news":         HELP_NEWS,
+        "premium":      HELP_PREMIUM,
     }
     content = content_map.get(category, HELP_HOME)
 
@@ -176,6 +204,83 @@ async def callback_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode=ParseMode.MARKDOWN_V2,
         reply_markup=help_keyboard(),
         disable_web_page_preview=True,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# /upgrade — info cara berlangganan
+# ═══════════════════════════════════════════════════════════════════════════════
+async def cmd_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Tampilkan info paket & cara bayar."""
+    user = update.effective_user
+    if user:
+        saas.ensure_user(user.id, user.username or user.first_name or "")
+
+    rekening = PAYMENT_REKENING or "Hubungi admin"
+    qris_note = "\n📱 *QRIS:* tersedia \\(kirim /upgrade ke admin\\)" if PAYMENT_QRIS else ""
+
+    msg = (
+        "💎 *Paket Langganan SignalBot IDX*\n\n"
+        "🆓 *Free* — Gratis\n"
+        "• /signal max 3x/hari\n"
+        "• /scan per sektor\n"
+        "• /price, /ihsg, /regime, /news unlimited\n\n"
+        "⭐ *Starter — Rp 39\\.000/bulan*\n"
+        "• /signal unlimited\n"
+        "• /chart unlock\n"
+        "• /scan semua sektor\n"
+        "• /fa unlock\n\n"
+        "💎 *Pro — Rp 99\\.000/bulan*\n"
+        "• Semua fitur Starter \\+\n"
+        "• /backtest \\(coming soon\\)\n\n"
+        "━━━━━━━━━━━━━━━━━━━\n"
+        "💳 *Cara Berlangganan:*\n\n"
+        f"1\\. Transfer ke: `{esc(rekening)}`"
+        f"{qris_note}\n"
+        "2\\. Kirim bukti transfer \\+ Telegram ID kamu ke admin\n"
+        "3\\. Akun aktif dalam \\<1 jam\n\n"
+        "_Cara dapat Telegram ID: ketik /status_"
+    )
+
+    await update.message.reply_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# /status — cek plan aktif
+# ═══════════════════════════════════════════════════════════════════════════════
+async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Tampilkan status plan user."""
+    user = update.effective_user
+    if not user:
+        await update.message.reply_text("❌ Tidak dapat mendeteksi user\\.", parse_mode=ParseMode.MARKDOWN_V2)
+        return
+
+    saas.ensure_user(user.id, user.username or user.first_name or "")
+    plan       = saas.get_effective_plan(user.id)
+    plan_label = saas.PLAN_LABELS.get(plan, plan)
+    emoji      = saas.PLAN_EMOJI.get(plan, "🆓")
+    db_user    = saas.get_user(user.id)
+    expire     = db_user.get("expire_date") if db_user else None
+
+    can_use, used, daily_limit = saas.check_signal_quota(user.id)
+    quota_str = f"{used}/{daily_limit}" if daily_limit else "unlimited"
+
+    lines = [
+        f"👤 *Status Akun*\n",
+        f"🆔 Telegram ID: `{user.id}`",
+        f"{emoji} Plan: *{esc(plan_label)}*",
+    ]
+    if expire:
+        lines.append(f"📅 Berlaku sampai: `{esc(expire)}`")
+    lines.append(f"📊 /signal hari ini: {esc(quota_str)}")
+
+    if plan == "free":
+        lines.append("")
+        lines.append("_Ketik /upgrade untuk upgrade paket_")
+
+    await update.message.reply_text(
+        "\n".join(lines),
+        parse_mode=ParseMode.MARKDOWN_V2,
     )
 
 

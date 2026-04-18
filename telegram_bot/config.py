@@ -16,8 +16,20 @@ if not TELEGRAM_TOKEN:
     print("  TELEGRAM_TOKEN=your_token_here", file=sys.stderr)
     sys.exit(1)
 
+# ── Admin IDs ─────────────────────────────────────────────────────────────────
+_admin_raw = os.getenv("ADMIN_TELEGRAM_IDS", "").strip()
+ADMIN_IDS: set[int] = set()
+for _id in _admin_raw.split(","):
+    _id = _id.strip()
+    if _id.isdigit():
+        ADMIN_IDS.add(int(_id))
+
+# ── Payment info ──────────────────────────────────────────────────────────────
+PAYMENT_REKENING = os.getenv("PAYMENT_REKENING", "").strip()
+PAYMENT_QRIS     = os.getenv("PAYMENT_QRIS", "").strip()
+
 # ── UI constants ─────────────────────────────────────────────────────────────
-BOT_NAME = "SignalBot IDX"
+BOT_NAME    = "SignalBot IDX"
 BOT_VERSION = "1.0"
 
 # Disclaimer yang muncul di setiap analisis

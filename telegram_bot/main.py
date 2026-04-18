@@ -19,7 +19,7 @@ from telegram.ext import (
 )
 
 from telegram_bot.config import TELEGRAM_TOKEN, BOT_NAME, BOT_VERSION
-from telegram_bot.handlers import basic, signal, market, fundamental
+from telegram_bot.handlers import basic, signal, market, fundamental, admin
 
 
 # ── Logging ──────────────────────────────────────────────────────────────────
@@ -54,9 +54,18 @@ def main():
 
     # ── Command handlers ─────────────────────────────────────────────────
     # Basic
-    app.add_handler(CommandHandler("start", basic.cmd_start))
-    app.add_handler(CommandHandler("help", basic.cmd_help))
-    app.add_handler(CommandHandler("ping", basic.cmd_ping))
+    app.add_handler(CommandHandler("start",   basic.cmd_start))
+    app.add_handler(CommandHandler("help",    basic.cmd_help))
+    app.add_handler(CommandHandler("ping",    basic.cmd_ping))
+    app.add_handler(CommandHandler("upgrade", basic.cmd_upgrade))
+    app.add_handler(CommandHandler("status",  basic.cmd_status))
+
+    # Admin (hanya ADMIN_IDS yang bisa pakai)
+    app.add_handler(CommandHandler("addpremium",    admin.cmd_addpremium))
+    app.add_handler(CommandHandler("removepremium", admin.cmd_removepremium))
+    app.add_handler(CommandHandler("checkuser",     admin.cmd_checkuser))
+    app.add_handler(CommandHandler("listusers",     admin.cmd_listusers))
+    app.add_handler(CommandHandler("adminstats",    admin.cmd_adminstats))
 
     # Signal / Chart / Price / IHSG
     app.add_handler(CommandHandler("signal", signal.cmd_signal))

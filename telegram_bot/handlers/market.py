@@ -10,6 +10,7 @@ from telegram.ext import ContextTypes
 from core.market import get_market_regime
 from core.signal_engine import generate_signal
 from core.config import WATCHLIST, WATCHLIST_FLAT
+from core import saas
 
 from telegram_bot.formatting import (
     format_regime, format_scan_results, esc,
@@ -59,9 +60,11 @@ async def cmd_regime(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_scan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Scan watchlist — jika tanpa arg, tampilkan tombol pilih sektor."""
     args = context.args
+    user = update.effective_user
+    uid  = user.id if user else 0
+    saas.ensure_user(uid, getattr(user, "username", "") or "")
 
     if not args:
-        # Tampilkan menu sektor
         await update.message.reply_text(
             "*🔍 Scan Saham*\n\nPilih sektor untuk scan:",
             parse_mode=ParseMode.MARKDOWN_V2,
@@ -70,17 +73,35 @@ async def cmd_scan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     sektor_input = " ".join(args).lower().strip()
+
+    # Block scan semua untuk Free user
+    if sektor_input in ("all", "semua") and not saas.can_scan_all(uid):
+        await update.message.reply_text(
+            "🔒 *Scan semua sektor* tersedia mulai paket *Starter*\\.\n\n"
+            "Paket Free bisa scan *per sektor* \\(contoh: `/scan perbankan`\\)\\.\n\n"
+            "👉 Ketik /upgrade untuk unlock semua sektor",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        return
+
     await _do_scan(update.message, sektor_input)
 
 
 async def callback_scan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle scan sektor button click."""
     query = update.callback_query
-    await query.answer("Scanning...")
-    parts = query.data.split(":", 1)
+    uid   = query.from_user.id if query.from_user else 0
+    saas.ensure_user(uid, getattr(query.from_user, "username", "") or "")
+
+    parts  = query.data.split(":", 1)
     sektor = parts[1] if len(parts) > 1 else "all"
 
-    # Send new message (bukan edit) supaya keyboard lama tetap visible
+    # Block "semua/all" untuk Free user
+    if sektor.lower() in ("all", "semua") and not saas.can_scan_all(uid):
+        await query.answer("🔒 Scan semua sektor untuk Starter+. Ketik /upgrade", show_alert=True)
+        return
+
+    await query.answer("Scanning...")
     await _do_scan(query.message, sektor, is_callback=True)
 
 

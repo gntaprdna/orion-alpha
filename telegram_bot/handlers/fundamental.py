@@ -9,6 +9,7 @@ from telegram.ext import ContextTypes
 
 from core.fundamental import get_fundamental, analyze_fundamental
 from core.data import get_global_news, get_indonesia_news, get_emiten_news
+from core import saas
 
 from telegram_bot.formatting import (
     format_fundamental, format_news, esc,
@@ -25,6 +26,23 @@ async def cmd_fa(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not args:
         await update.message.reply_text(
             "ℹ️ Pakai: `/fa KODE`\nContoh: `/fa BBCA`",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        return
+
+    user = update.effective_user
+    uid  = user.id if user else 0
+    saas.ensure_user(uid, getattr(user, "username", "") or "")
+
+    # ── Plan check ───────────────────────────────────────────────────────────
+    if not saas.can_use_fa(uid):
+        await update.message.reply_text(
+            "🔒 */fa* tersedia mulai paket *Starter*\\.\n\n"
+            "Upgrade dan dapatkan:\n"
+            "• Scoring fundamental 0\\-100\n"
+            "• P/E, P/B, ROE, Graham Number\n"
+            "• /signal unlimited \\+ /chart\n\n"
+            "👉 Ketik /upgrade \\(Rp 39\\.000/bulan\\)",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return
@@ -61,6 +79,13 @@ async def cmd_fa(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def callback_fa(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle 'fa:CODE' callback — from /signal button."""
     query = update.callback_query
+    uid   = query.from_user.id if query.from_user else 0
+    saas.ensure_user(uid, getattr(query.from_user, "username", "") or "")
+
+    if not saas.can_use_fa(uid):
+        await query.answer("🔒 /fa untuk Starter+. Ketik /upgrade", show_alert=True)
+        return
+
     await query.answer()
     parts = query.data.split(":")
     code = parts[1].upper() if len(parts) > 1 else ""

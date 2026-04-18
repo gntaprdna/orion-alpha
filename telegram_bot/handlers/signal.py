@@ -11,6 +11,7 @@ from telegram.ext import ContextTypes
 from core.signal_engine import generate_signal
 from core.charts import generate_chart, generate_full_chart
 from core.data import get_price, get_macro
+from core import saas
 
 from telegram_bot.formatting import (
     format_signal_simple, format_signal_detail, format_price,
@@ -32,8 +33,23 @@ async def cmd_signal(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
+    user = update.effective_user
+    uid  = user.id if user else 0
+    saas.ensure_user(uid, getattr(user, "username", "") or "")
+
+    # ── Quota check ──────────────────────────────────────────────────────────
+    can_use, used, daily_limit = saas.check_signal_quota(uid)
+    if not can_use:
+        await update.message.reply_text(
+            f"⚠️ *Kuota /signal habis\\!*\n\n"
+            f"Kamu sudah pakai /signal *{used}x* hari ini \\(max {daily_limit}x untuk Free\\)\\.\n\n"
+            "Upgrade ke *Starter* untuk /signal unlimited:\n"
+            "👉 Ketik /upgrade",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        return
+
     code = args[0].upper().strip()
-    # Send typing indicator
     await update.message.chat.send_action("typing")
 
     # Run signal analysis in thread (it's CPU/IO heavy)
@@ -54,7 +70,17 @@ async def cmd_signal(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
+    # Catat pemakaian quota
+    saas.use_signal_quota(uid)
+
     msg = format_signal_simple(r)
+    # Tampilkan sisa quota untuk Free user
+    plan = saas.get_effective_plan(uid)
+    if plan == "free":
+        _, used_now, limit = saas.check_signal_quota(uid)
+        sisa = limit - used_now if limit else 0
+        msg += f"\n\n_💡 Sisa kuota signal hari ini: {sisa}x \\| /upgrade untuk unlimited_"
+
     await update.message.reply_text(
         msg,
         parse_mode=ParseMode.MARKDOWN_V2,
@@ -72,6 +98,23 @@ async def cmd_chart(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(
             "ℹ️ Pakai: `/chart KODE [period]`\nContoh: `/chart BBCA 3mo`\n"
             "Period: 3mo, 6mo, 1y, 3y",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        return
+
+    user = update.effective_user
+    uid  = user.id if user else 0
+    saas.ensure_user(uid, getattr(user, "username", "") or "")
+
+    # ── Plan check ───────────────────────────────────────────────────────────
+    if not saas.can_use_chart(uid):
+        await update.message.reply_text(
+            "🔒 */chart* tersedia mulai paket *Starter*\\.\n\n"
+            "Upgrade sekarang dan dapatkan:\n"
+            "• /chart candlestick \\+ Entry/SL/TP\n"
+            "• /signal unlimited\n"
+            "• /fa fundamental analysis\n\n"
+            "👉 Ketik /upgrade \\(Rp 39\\.000/bulan\\)",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return
@@ -271,6 +314,13 @@ async def callback_signal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def callback_chart(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle 'chart:CODE:PERIOD' callback."""
     query = update.callback_query
+    uid   = query.from_user.id if query.from_user else 0
+    saas.ensure_user(uid, getattr(query.from_user, "username", "") or "")
+
+    if not saas.can_use_chart(uid):
+        await query.answer("🔒 /chart untuk Starter+. Ketik /upgrade", show_alert=True)
+        return
+
     await query.answer("Memuat chart...")
     parts = query.data.split(":")
     code = parts[1].upper() if len(parts) > 1 else ""
