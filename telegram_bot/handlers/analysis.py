@@ -15,7 +15,7 @@ from core.config import WATCHLIST_FLAT, WIB
 from core.cache import cached_signal, cached_fundamental, cached_backtest
 from core import saas
 
-from telegram_bot.formatting import esc, fmt_rupiah, fmt_pct
+from telegram_bot.formatting import esc, fmt_rupiah, fmt_pct, format_swing
 from datetime import datetime
 
 
@@ -70,66 +70,8 @@ async def cmd_swing(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    setup       = r.get("swing_setup")   # raw setup dict
-    swing_build = r.get("swing_build")   # built signal (sltp, size, label)
-
-    lines = [f"*🔍 Swing Setup — {esc(code)}*", ""]
-
-    price = r.get("price", 0)
-    lines.append(f"💰 Harga: Rp {fmt_rupiah(price)}")
-    lines.append("")
-
-    if setup:
-        setup_name = setup.get("setup_type", "").replace("_", " ").title()
-        quality    = setup.get("quality", 0)
-        direction  = setup.get("direction", "")
-        _holding   = setup.get("holding_days", "?")
-        holding_str = f"{_holding[0]}–{_holding[1]}" if isinstance(_holding, tuple) else str(_holding)
-        dir_emoji  = "🟢" if direction == "bullish" else "🔴"
-
-        sltp  = swing_build.get("sltp", {}) if swing_build else {}
-        entry = sltp.get("entry") or setup.get("entry", 0)
-        sl    = sltp.get("sl", 0)
-        tp1   = sltp.get("tp1", 0)
-        tp2   = sltp.get("tp2", 0)
-        rr    = sltp.get("rr", "?")
-
-        lines.append(f"*{dir_emoji} Setup: {esc(setup_name)}*")
-        lines.append(f"📊 Quality: *{quality}/100*")
-        lines.append(f"⏱ Holding: {esc(holding_str)} hari")
-        lines.append("")
-
-        if entry:
-            lines.append(f"🎯 Entry: Rp {fmt_rupiah(entry)}")
-        if sl:
-            sl_pct = (entry - sl) / entry * 100 if entry else 0
-            lines.append(f"🛑 Stop Loss: Rp {fmt_rupiah(sl)} \\({fmt_pct(-sl_pct)}\\)")
-        if tp1:
-            tp1_pct = (tp1 - entry) / entry * 100 if entry else 0
-            lines.append(f"✅ TP1: Rp {fmt_rupiah(tp1)} \\(\\+{esc(f'{tp1_pct:.1f}')}%\\)")
-        if tp2:
-            tp2_pct = (tp2 - entry) / entry * 100 if entry else 0
-            lines.append(f"✅ TP2: Rp {fmt_rupiah(tp2)} \\(\\+{esc(f'{tp2_pct:.1f}')}%\\)")
-        if rr:
-            lines.append(f"⚖️ R:R 1:{esc(str(rr))}")
-
-        # Checklist
-        checklist = setup.get("checklist", [])
-        if checklist:
-            lines.append("")
-            lines.append("*✅ Checklist:*")
-            for item in checklist[:5]:
-                lines.append(f"  • {esc(str(item))}")
-    else:
-        lines.append("_Tidak ada swing setup terdeteksi saat ini\\._")
-        lines.append("_Coba lagi saat ada momentum atau volume spike\\._")
-
-    lines.append("")
-    lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
-
-    await update.message.reply_text(
-        "\n".join(lines), parse_mode=ParseMode.MARKDOWN_V2
-    )
+    msg = format_swing(r)
+    await update.message.reply_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

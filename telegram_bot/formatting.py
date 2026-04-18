@@ -476,6 +476,93 @@ def format_fundamental(r: dict, fa: dict) -> str:
     return "\n".join(lines)
 
 
+def format_swing(r: dict) -> str:
+    """Format swing setup message — dipakai di /swing dan tombol ⚡ Swing."""
+    if not r:
+        return "❌ Data tidak tersedia\\."
+
+    code        = r.get("code", "?").upper()
+    price       = r.get("price", 0)
+    setup       = r.get("swing_setup")
+    swing_build = r.get("swing_build")
+
+    lines = [f"*⚡ Swing Setup — {esc(code)}*", ""]
+    lines.append(f"💰 Harga: Rp {fmt_rupiah(price)}")
+    lines.append("")
+
+    if not setup:
+        lines.append("_Tidak ada swing setup terdeteksi saat ini\\._")
+        lines.append("_Coba saat ada momentum atau volume spike\\._")
+        lines.append("")
+        lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
+        return "\n".join(lines)
+
+    setup_name  = setup.get("setup_type", "").replace("_", " ").title()
+    quality     = setup.get("quality", 0)
+    direction   = setup.get("direction", "")
+    _holding    = setup.get("holding_days", "?")
+    holding_str = f"{_holding[0]}–{_holding[1]}" if isinstance(_holding, (tuple, list)) else str(_holding)
+    dir_emoji   = "🟢" if direction == "bullish" else "🔴"
+
+    if quality >= 75:   q_label = "Tinggi"
+    elif quality >= 55: q_label = "Sedang"
+    else:               q_label = "Rendah"
+
+    sltp  = swing_build.get("sltp", {}) if swing_build else {}
+    entry = sltp.get("entry") or setup.get("entry", 0)
+    sl    = sltp.get("sl", 0)
+    tp1   = sltp.get("tp1", 0)
+    tp2   = sltp.get("tp2", 0)
+    rr    = sltp.get("rr", "?")
+
+    # Cap TP2: tidak lebih dari 3x jarak entry→TP1 (hindari target tidak realistis)
+    if tp2 and tp1 and entry:
+        max_tp2 = entry + (tp1 - entry) * 3
+        if tp2 > max_tp2:
+            tp2 = None   # sembunyikan TP2 yang tidak realistis
+
+    lines.append(f"*{dir_emoji} {esc(setup_name)}*")
+    lines.append(f"📊 Kualitas: *{quality}/100* \\({esc(q_label)}\\)")
+    lines.append(f"⏱ Estimasi hold: {esc(holding_str)} hari")
+
+    if entry and sl and tp1:
+        lines.append("")
+        lines.append("*🎯 Level Trading:*")
+        lines.append(f"  🔵 Entry:  Rp {fmt_rupiah(entry)}")
+        tp1_pct = (tp1 - entry) / entry * 100 if entry else 0
+        lines.append(f"  ✅ TP1:   Rp {fmt_rupiah(tp1)} \\(\\+{fmt_num(tp1_pct, 1)}%\\)")
+        if tp2:
+            tp2_pct = (tp2 - entry) / entry * 100 if entry else 0
+            lines.append(f"  ✅ TP2:   Rp {fmt_rupiah(tp2)} \\(\\+{fmt_num(tp2_pct, 1)}%\\)")
+        sl_pct = (entry - sl) / entry * 100 if entry else 0
+        lines.append(f"  🛑 SL:    Rp {fmt_rupiah(sl)} \\(\\-{fmt_num(sl_pct, 1)}%\\)")
+        if rr:
+            lines.append(f"  ⚖️ R:R   1:{esc(str(rr))}")
+
+    # Checklist — unpack tuple (label, passed, note)
+    checklist = setup.get("checklist", [])
+    if checklist:
+        lines.append("")
+        lines.append("*✅ Konfirmasi:*")
+        for item in checklist[:6]:
+            if isinstance(item, (tuple, list)) and len(item) >= 2:
+                label  = str(item[0])
+                passed = bool(item[1])
+                icon   = "✅" if passed else "❌"
+            elif isinstance(item, dict):
+                label  = item.get("label", str(item))
+                passed = item.get("passed", True)
+                icon   = "✅" if passed else "❌"
+            else:
+                icon  = "•"
+                label = str(item)
+            lines.append(f"  {icon} {esc(label)}")
+
+    lines.append("")
+    lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
+    return "\n".join(lines)
+
+
 def format_news(news_list: list, source: str = "all") -> str:
     """Format daftar berita."""
     if not news_list:
