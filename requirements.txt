@@ -17,3 +17,8 @@ aiofiles>=23.2.1
 python-telegram-bot>=21.0
 feedparser>=6.0.0
 apscheduler>=3.10.0
+# Orion AI
+google-genai>=1.0.0
+ollama>=0.3.0
+# Export
+openpyxl>=3.1.0

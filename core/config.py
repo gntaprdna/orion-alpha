@@ -15,7 +15,8 @@ BRIEF_CHANNEL       = int(os.getenv("BRIEF_CHANNEL_ID", "0"))
 EDU_CHANNEL         = int(os.getenv("EDU_CHANNEL_ID", "0"))
 ALERT_CHANNEL       = int(os.getenv("ALERT_CHANNEL_ID", "0"))  # channel breakout alert
 JOURNAL_CHANNEL_ID  = int(os.getenv("JOURNAL_CHANNEL_ID", os.getenv("JOURNAL_CHANNEL", "0")))
-JOURNAL_DB_PATH     = Path("data/signals.db")
+_DATA_DIR           = Path(os.getenv("SIGNALBOT_DATA_DIR", "").strip() or Path(__file__).parent.parent / "data")
+JOURNAL_DB_PATH     = _DATA_DIR / "signals.db"
 WIB = pytz.timezone("Asia/Jakarta")
 
 # ── EIDO (iShares MSCI Indonesia ETF) — leading indicator untuk IHSG ─────────

@@ -16,6 +16,8 @@ from core.cache import cached_signal, cached_fundamental, cached_backtest
 from core import saas
 
 from telegram_bot.formatting import esc, fmt_rupiah, fmt_pct, format_swing
+from telegram_bot.keyboards import signal_keyboard, upgrade_keyboard, quick_help_keyboard
+from telegram_bot.loading import Loading
 from datetime import datetime
 
 
@@ -23,8 +25,7 @@ from datetime import datetime
 def _upgrade_msg(feature: str, min_plan: str = "Starter") -> str:
     price = "49\\.000" if min_plan == "Starter" else "99\\.000"
     return (
-        f"🔒 */{feature}* tersedia mulai paket *{min_plan}*\\.\n\n"
-        f"👉 Ketik /upgrade \\(Rp {price}/bulan\\)"
+        f"🔒 */{feature}* tersedia mulai paket *{min_plan}* \\(Rp {price}/bulan\\)\\."
     )
 
 
@@ -47,31 +48,35 @@ async def cmd_swing(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if not saas.can_use_swing(uid):
         await update.message.reply_text(
-            _upgrade_msg("swing"), parse_mode=ParseMode.MARKDOWN_V2
+            _upgrade_msg("swing"), parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
 
     code = args[0].upper().strip()
-    await update.message.chat.send_action("typing")
-
     loop = asyncio.get_event_loop()
-    try:
-        r = await loop.run_in_executor(None, cached_signal, code)
-    except Exception as e:
-        await update.message.reply_text(
-            f"❌ Error: {esc(str(e)[:100])}", parse_mode=ParseMode.MARKDOWN_V2
-        )
-        return
 
-    if r is None:
-        await update.message.reply_text(
-            f"❌ Data tidak tersedia untuk *{esc(code)}*\\.",
+    async with Loading(update, f"Menganalisa swing setup {code}...") as msg:
+        try:
+            r = await loop.run_in_executor(None, cached_signal, code)
+        except Exception as e:
+            await msg.finalize(
+                f"❌ Error: {esc(str(e)[:100])}", parse_mode=ParseMode.MARKDOWN_V2
+            )
+            return
+
+        if r is None:
+            await msg.finalize(
+                f"❌ Data tidak tersedia untuk *{esc(code)}*\\.",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+
+        await msg.finalize(
+            format_swing(r),
             parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=signal_keyboard(code),
         )
-        return
-
-    msg = format_swing(r)
-    await update.message.reply_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -95,7 +100,8 @@ async def cmd_sizing(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if not saas.can_use_sizing(uid):
         await update.message.reply_text(
-            _upgrade_msg("sizing"), parse_mode=ParseMode.MARKDOWN_V2
+            _upgrade_msg("sizing"), parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
 
@@ -164,7 +170,8 @@ async def cmd_sizing(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
 
     await update.message.reply_text(
-        "\n".join(lines), parse_mode=ParseMode.MARKDOWN_V2
+        "\n".join(lines), parse_mode=ParseMode.MARKDOWN_V2,
+        reply_markup=signal_keyboard(code),
     )
 
 
@@ -179,15 +186,10 @@ async def cmd_fascan(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if not saas.can_use_fascan(uid):
         await update.message.reply_text(
-            _upgrade_msg("fascan"), parse_mode=ParseMode.MARKDOWN_V2
+            _upgrade_msg("fascan"), parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
-
-    await update.message.chat.send_action("typing")
-    info = await update.message.reply_text(
-        f"🔄 Scanning fundamental *{len(WATCHLIST_FLAT)} saham*\\.\\.\\.",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
 
     loop = asyncio.get_event_loop()
 
@@ -201,44 +203,48 @@ async def cmd_fascan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception:
             return None
 
-    tasks   = [_analyze_one(code) for code in WATCHLIST_FLAT]
-    results = await asyncio.gather(*tasks)
-    results = [x for x in results if x is not None]
-    results.sort(key=lambda x: x[1]["score"], reverse=True)
+    async with Loading(update, f"Scanning fundamental {len(WATCHLIST_FLAT)} saham (butuh 20-40 detik)...") as msg:
+        tasks   = [_analyze_one(code) for code in WATCHLIST_FLAT]
+        results = await asyncio.gather(*tasks)
+        results = [x for x in results if x is not None]
+        results.sort(key=lambda x: x[1]["score"], reverse=True)
 
-    undervalue = [(r, fa) for r, fa in results if fa["score"] >= 55][:10]
-    now_str    = datetime.now(WIB).strftime("%d %b %Y")
+        undervalue = [(r, fa) for r, fa in results if fa["score"] >= 55][:10]
+        now_str    = datetime.now(WIB).strftime("%d %b %Y")
 
-    lines = [
-        f"*🔬 FA Scan — Top Undervalue*",
-        f"_{esc(now_str)} \\| {len(results)} saham dianalisa_",
-        "",
-    ]
+        lines = [
+            f"*🔬 FA Scan — Top Undervalue*",
+            f"_{esc(now_str)} \\| {len(results)} saham dianalisa_",
+            "",
+        ]
 
-    if undervalue:
-        for r, fa in undervalue:
-            score = fa["score"]
-            pe    = r.get("pe")
-            pb    = r.get("pb")
-            roe   = r.get("roe")
-            gm    = fa.get("graham_margin")
+        if undervalue:
+            for r, fa in undervalue:
+                score = fa["score"]
+                pe    = r.get("pe")
+                pb    = r.get("pb")
+                roe   = r.get("roe")
+                gm    = fa.get("graham_margin")
 
-            pe_str  = f"PE:{esc(f'{pe:.1f}')}" if pe else "PE:n/a"
-            pb_str  = f"PB:{esc(f'{pb:.1f}')}" if pb else "PB:n/a"
-            roe_str = f"ROE:{esc(f'{roe:.0f}')}%" if roe else ""
-            gm_str  = f" MoS:{esc(f'{gm:.0f}')}%" if gm and gm > 0 else ""
+                pe_str  = f"PE:{esc(f'{pe:.1f}')}" if pe else "PE:n/a"
+                pb_str  = f"PB:{esc(f'{pb:.1f}')}" if pb else "PB:n/a"
+                roe_str = f"ROE:{esc(f'{roe:.0f}')}%" if roe else ""
+                gm_str  = f" MoS:{esc(f'{gm:.0f}')}%" if gm and gm > 0 else ""
 
-            bar = "🟢" if score >= 70 else "🟡"
-            lines.append(
-                f"{bar} `{esc(r['code'])}` *{score}pt* \\| {pe_str} {pb_str} {roe_str}{gm_str}"
-            )
-    else:
-        lines.append("_Tidak ada saham dengan skor fundamental ≥ 55 saat ini\\._")
+                bar = "🟢" if score >= 70 else "🟡"
+                lines.append(
+                    f"{bar} `{esc(r['code'])}` *{score}pt* \\| {pe_str} {pb_str} {roe_str}{gm_str}"
+                )
+        else:
+            lines.append("_Tidak ada saham dengan skor fundamental ≥ 55 saat ini\\._")
 
-    lines.append("")
-    lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
+        lines.append("")
+        lines.append("_⚠️ Bukan rekomendasi investasi\\. DYOR\\._")
 
-    await info.edit_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN_V2)
+        await msg.finalize(
+            "\n".join(lines), parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=quick_help_keyboard(),
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -262,34 +268,32 @@ async def cmd_backtest(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if not saas.can_use_backtest(uid):
         await update.message.reply_text(
-            _upgrade_msg("backtest", "Pro"), parse_mode=ParseMode.MARKDOWN_V2
+            _upgrade_msg("backtest", "Pro"), parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
 
     code   = args[0].upper().strip()
     period = args[1] if len(args) > 1 and args[1] in ("1y", "2y", "3y") else "2y"
 
-    await update.message.chat.send_action("typing")
-    info = await update.message.reply_text(
-        f"⏳ Backtest *{esc(code)}* periode *{esc(period)}*\\.\\.\\.",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-
     loop = asyncio.get_event_loop()
-    try:
-        bt = await loop.run_in_executor(None, cached_backtest, code, period)
-    except Exception as e:
-        await info.edit_text(
-            f"❌ Error backtest: {esc(str(e)[:100])}", parse_mode=ParseMode.MARKDOWN_V2
-        )
-        return
 
-    if not bt:
-        await info.edit_text(
-            f"❌ Data backtest tidak tersedia untuk *{esc(code)}* periode {esc(period)}\\.",
-            parse_mode=ParseMode.MARKDOWN_V2,
-        )
-        return
+    async with Loading(update, f"Backtest {code} periode {period} (butuh 10-30 detik)...") as msg:
+        try:
+            bt = await loop.run_in_executor(None, cached_backtest, code, period)
+        except Exception as e:
+            await msg.finalize(
+                f"❌ Error backtest: {esc(str(e)[:100])}",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+
+        if not bt:
+            await msg.finalize(
+                f"❌ Data backtest tidak tersedia untuk *{esc(code)}* periode {esc(period)}\\.",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
 
     # Ringkasan hasil — key sesuai run_backtest_json return dict
     total_trades  = bt.get("total_trades", 0)
@@ -310,9 +314,10 @@ async def cmd_backtest(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"📋 Total trade: *{total_trades}*",
         f"{wr_emoji} Win rate: *{esc(f'{win_rate:.1f}')}%*",
         f"{ret_emoji} Net return: *{esc(f'{net_return:+.1f}')}%*",
+        "",
         f"📉 Max drawdown: *{esc(f'{max_dd:.1f}')}%*",
         f"💡 Profit factor: *{esc(f'{profit_factor:.2f}')}*",
-        f"📊 Avg gain: *{esc(f'{avg_gain:+.1f}')}%* \\| Avg loss: *{esc(f'{avg_loss:.1f}')}%*",
+        f"📊 Avg gain/loss: *{esc(f'{avg_gain:+.1f}')}%* \\/ *{esc(f'{avg_loss:.1f}')}%*",
         f"⏱ Avg hold: *{esc(f'{avg_hold:.0f}')}* hari",
     ]
 
@@ -335,4 +340,7 @@ async def cmd_backtest(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines.append("")
     lines.append("_⚠️ Performa historis tidak menjamin hasil masa depan\\. DYOR\\._")
 
-    await info.edit_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN_V2)
+    await msg.finalize(
+        "\n".join(lines), parse_mode=ParseMode.MARKDOWN_V2,
+        reply_markup=signal_keyboard(code),
+    )

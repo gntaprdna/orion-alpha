@@ -22,19 +22,19 @@ from core.signal_engine import generate_signal
 from core.data import get_price, get_macro
 from core.market import get_market_regime
 from core.config import WATCHLIST, WATCHLIST_FLAT
-from core.cache import cached_signal, cached_regime, cached_macro
+from core.cache import cached_signal, cached_regime, cached_macro, cached_backtest
 from core import saas
 
 from telegram_bot.formatting import (
     format_signal_simple, format_price, format_scan_results,
-    format_regime, esc, fmt_rupiah, fmt_pct, trend_arrow,
+    format_regime, format_swing, esc, fmt_rupiah, fmt_pct, trend_arrow,
 )
 from telegram_bot.keyboards import signal_keyboard
 
 logger = logging.getLogger(__name__)
 
 # Command yang bisa langsung diproses & dikirim ke DM
-_SUPPORTED = {"signal", "price", "ihsg", "regime", "scan"}
+_SUPPORTED = {"signal", "price", "ihsg", "regime", "scan", "swing", "sizing", "fascan", "backtest", "kalkulator"}
 
 
 async def cmd_group_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -291,4 +291,133 @@ async def _process_and_dm(cmd, args, uid, user, message, context):
         await message.reply_text(
             f"📨 Hasil scan *{esc(label)}* sudah dikirim ke DM {esc(name)}\\!",
             parse_mode=ParseMode.MARKDOWN_V2,
+        )
+
+    # ── /swing KODE ───────────────────────────────────────────────────────────
+    elif cmd == "swing":
+        if not args:
+            await message.reply_text("ℹ️ Contoh: `/swing BBCA`", parse_mode=ParseMode.MARKDOWN_V2)
+            return
+        if not saas.can_use_swing(uid):
+            await context.bot.send_message(
+                chat_id=uid,
+                text="🔒 */swing* tersedia mulai paket *Starter*\\. Ketik /upgrade untuk info\\.",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            await message.reply_text(
+                f"🔒 {esc(name)}, fitur ini untuk Starter\\+\\. Cek DM\\.",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+        code = args[0].upper().strip()
+        processing = await message.reply_text(
+            f"⏳ Swing setup *{esc(code)}*\\.\\.\\.", parse_mode=ParseMode.MARKDOWN_V2
+        )
+        r = await loop.run_in_executor(None, cached_signal, code)
+        await processing.delete()
+        if r is None:
+            await message.reply_text(
+                f"❌ Data tidak tersedia untuk *{esc(code)}*\\.", parse_mode=ParseMode.MARKDOWN_V2
+            )
+            return
+        msg = format_swing(r)
+        await context.bot.send_message(
+            chat_id=uid, text=msg,
+            parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=signal_keyboard(code),
+        )
+        await message.reply_text(
+            f"📨 Swing *{esc(code)}* dikirim ke DM {esc(name)}\\!",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+
+    # ── /sizing KODE — redirect ke DM (butuh modal input interaktif) ─────────
+    elif cmd == "sizing":
+        bot_uname = context.bot.username
+        await context.bot.send_message(
+            chat_id=uid,
+            text=f"📐 Gunakan */sizing* di private chat untuk hasil lengkap:\n👉 @{esc(bot_uname)}",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        await message.reply_text(
+            f"📨 {esc(name)}, info sizing dikirim ke DM\\!", parse_mode=ParseMode.MARKDOWN_V2
+        )
+
+    # ── /fascan — redirect ke DM (scan 60 saham, hasil panjang) ──────────────
+    elif cmd == "fascan":
+        bot_uname = context.bot.username
+        await context.bot.send_message(
+            chat_id=uid,
+            text=f"🔬 Gunakan */fascan* di private chat \\(scan 60 saham, lebih cepat di DM\\):\n👉 @{esc(bot_uname)}",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        await message.reply_text(
+            f"📨 {esc(name)}, info fascan dikirim ke DM\\!", parse_mode=ParseMode.MARKDOWN_V2
+        )
+
+    # ── /backtest KODE ────────────────────────────────────────────────────────
+    elif cmd == "backtest":
+        if not args:
+            await message.reply_text("ℹ️ Contoh: `/backtest BBCA 2y`", parse_mode=ParseMode.MARKDOWN_V2)
+            return
+        if not saas.can_use_backtest(uid):
+            await context.bot.send_message(
+                chat_id=uid,
+                text="🔒 */backtest* tersedia untuk paket *Pro*\\. Ketik /upgrade untuk info\\.",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            await message.reply_text(
+                f"🔒 {esc(name)}, fitur ini untuk Pro\\. Cek DM\\.", parse_mode=ParseMode.MARKDOWN_V2
+            )
+            return
+        code   = args[0].upper().strip()
+        period = args[1] if len(args) > 1 and args[1] in ("1y", "2y", "3y") else "2y"
+        processing = await message.reply_text(
+            f"⏳ Backtest *{esc(code)}* \\({esc(period)}\\)\\.\\.\\.", parse_mode=ParseMode.MARKDOWN_V2
+        )
+        try:
+            bt = await loop.run_in_executor(None, cached_backtest, code, period)
+        except Exception:
+            bt = None
+        await processing.delete()
+        if not bt:
+            await message.reply_text(
+                f"❌ Data backtest tidak tersedia untuk *{esc(code)}*\\.",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+        total_trades = bt.get("total_trades", 0)
+        win_rate     = bt.get("win_rate", 0)
+        net_return   = bt.get("total_return", 0)
+        max_dd       = bt.get("max_drawdown", 0)
+        wr_emoji  = "🟢" if win_rate >= 55 else "🟡" if win_rate >= 45 else "🔴"
+        ret_emoji = "📈" if net_return > 0 else "📉"
+        bt_msg = "\n".join([
+            f"*📊 Backtest — {esc(code)} \\({esc(period)}\\)*",
+            "",
+            f"📋 Total trade: *{total_trades}*",
+            f"{wr_emoji} Win rate: *{esc(f'{win_rate:.1f}')}%*",
+            f"{ret_emoji} Net return: *{esc(f'{net_return:+.1f}')}%*",
+            f"📉 Max drawdown: *{esc(f'{max_dd:.1f}')}%*",
+            "",
+            "_⚠️ Performa historis tidak menjamin hasil masa depan\\._",
+        ])
+        await context.bot.send_message(
+            chat_id=uid, text=bt_msg, parse_mode=ParseMode.MARKDOWN_V2
+        )
+        await message.reply_text(
+            f"📨 Backtest *{esc(code)}* dikirim ke DM {esc(name)}\\!",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+
+    # ── /kalkulator — redirect ke DM (interaktif, butuh state) ───────────────
+    elif cmd == "kalkulator":
+        bot_uname = context.bot.username
+        await context.bot.send_message(
+            chat_id=uid,
+            text=f"🧮 */kalkulator* perlu digunakan di private chat \\(butuh input interaktif\\):\n👉 @{esc(bot_uname)}",
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
+        await message.reply_text(
+            f"📨 {esc(name)}, link kalkulator dikirim ke DM\\!", parse_mode=ParseMode.MARKDOWN_V2
         )

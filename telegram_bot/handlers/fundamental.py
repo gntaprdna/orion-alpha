@@ -15,7 +15,7 @@ from core import saas
 from telegram_bot.formatting import (
     format_fundamental, format_news, esc,
 )
-from telegram_bot.keyboards import news_source_keyboard, signal_keyboard
+from telegram_bot.keyboards import news_source_keyboard, signal_keyboard, upgrade_keyboard
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -42,9 +42,9 @@ async def cmd_fa(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "Upgrade dan dapatkan:\n"
             "• Scoring fundamental 0\\-100\n"
             "• P/E, P/B, ROE, Graham Number\n"
-            "• /signal unlimited \\+ /chart\n\n"
-            "👉 Ketik /upgrade \\(Rp 49\\.000/bulan\\)",
+            "• /signal unlimited \\+ /chart",
             parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
 
@@ -214,6 +214,7 @@ async def _fetch_and_send_news(message, source: str):
         await message.reply_text(
             "❌ Tidak ada berita tersedia saat ini\\.",
             parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=news_source_keyboard(active=source),
         )
         return
 

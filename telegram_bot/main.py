@@ -17,10 +17,14 @@ from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler, MessageHandler,
     filters, ContextTypes,
 )
+from telegram.request import HTTPXRequest
 from telegram_bot.config import TELEGRAM_TOKEN, BOT_NAME, BOT_VERSION
 from telegram_bot.handlers import basic, signal, market, fundamental, admin, group
-from telegram_bot.handlers import analysis, edu
-from telegram_bot.broadcast import run_swing_broadcast
+from telegram_bot.handlers import analysis, edu, ai_chat, portfolio_chat, content_chat, trading_chat, calculator
+from telegram_bot.handlers import alerts as alerts_handler, debrief, tutorial, export
+from telegram_bot.handlers import prefs as prefs_handler, screener
+from telegram_bot.handlers import watchlist as watchlist_handler
+from telegram_bot.broadcast import run_swing_broadcast, callback_swex
 
 
 # ── Logging ──────────────────────────────────────────────────────────────────
@@ -51,7 +55,23 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
 
 def main():
     """Build & run the bot."""
-    app = Application.builder().token(TELEGRAM_TOKEN).build()
+    # ── Auto-backup DB sebelum apapun ───────────────────────────────────
+    try:
+        from core.backup import backup_all
+        result = backup_all()
+        ok_count = sum(1 for v in result.values() if v == "ok")
+        logger.info(f"[startup] {ok_count}/{len(result)} DB backed up")
+    except Exception as e:
+        logger.warning(f"[startup] backup gagal (non-fatal): {e}")
+
+    request = HTTPXRequest(
+        connection_pool_size=8,
+        read_timeout=60,
+        write_timeout=60,
+        connect_timeout=30,
+        pool_timeout=30,
+    )
+    app = Application.builder().token(TELEGRAM_TOKEN).request(request).build()
 
     # Hanya terima pesan dari private chat (bukan grup)
     _private = filters.ChatType.PRIVATE
@@ -99,15 +119,66 @@ def main():
     # ── Callback query handlers (inline keyboard buttons) ────────────────
     # Pattern: "action:param[:param2]"
     app.add_handler(CallbackQueryHandler(basic.callback_help,       pattern=r"^help:"))
+    app.add_handler(CallbackQueryHandler(basic.callback_upgrade,    pattern=r"^upgrade:"))
     app.add_handler(CallbackQueryHandler(signal.callback_signal,    pattern=r"^signal:"))
     app.add_handler(CallbackQueryHandler(signal.callback_chart,     pattern=r"^chart:"))
     app.add_handler(CallbackQueryHandler(signal.callback_detail,    pattern=r"^detail:"))
     app.add_handler(CallbackQueryHandler(signal.callback_swing,     pattern=r"^swing:"))
+    app.add_handler(CallbackQueryHandler(callback_swex,             pattern=r"^swex:"))
     app.add_handler(CallbackQueryHandler(signal.callback_sr,        pattern=r"^sr:"))
     app.add_handler(CallbackQueryHandler(market.callback_scan,      pattern=r"^scan:"))
     app.add_handler(CallbackQueryHandler(fundamental.callback_fa,   pattern=r"^fa:"))
     app.add_handler(CallbackQueryHandler(fundamental.callback_news, pattern=r"^news:"))
     app.add_handler(CallbackQueryHandler(edu.callback_edu,          pattern=r"^edu:"))
+
+    # ── Orion AI — owner only, free-text chat ────────────────────────────
+    app.add_handler(CommandHandler("ai",        ai_chat.cmd_ai_help,   filters=_private))
+    app.add_handler(CommandHandler("aireset",   ai_chat.cmd_ai_reset,  filters=_private))
+
+    # ── Portfolio AI — owner only ─────────────────────────────────────────
+    app.add_handler(CommandHandler("portfolio", portfolio_chat.cmd_portfolio, filters=_private))
+    app.add_handler(CommandHandler("poreset",   portfolio_chat.cmd_po_reset,  filters=_private))
+    app.add_handler(CallbackQueryHandler(portfolio_chat.callback_portfolio, pattern=r"^pf:"))
+
+    # ── Content Writer AI — owner only ───────────────────────────────────────
+    app.add_handler(CommandHandler("content", content_chat.cmd_content,       filters=_private))
+    app.add_handler(CommandHandler("creset",  content_chat.cmd_content_reset, filters=_private))
+
+    # ── Trading Analysis Framework — owner only ───────────────────────────────
+    app.add_handler(CommandHandler("trading", trading_chat.cmd_trading, filters=_private))
+
+    # ── Kalkulator (semua user) ──────────────────────────────────────────────
+    app.add_handler(CommandHandler("kalkulator", calculator.cmd_kalkulator, filters=_private))
+    app.add_handler(CallbackQueryHandler(calculator.callback_calc, pattern=r"^calc:"))
+
+    # ── Price Alerts (Starter+) ──────────────────────────────────────────────
+    app.add_handler(CommandHandler("alert", alerts_handler.cmd_alert, filters=_private))
+    app.add_handler(CallbackQueryHandler(alerts_handler.callback_alert, pattern=r"^alert:"))
+
+    # ── Debrief (owner only) ─────────────────────────────────────────────────
+    app.add_handler(CommandHandler("debrief", debrief.cmd_debrief, filters=_private))
+
+    # ── Tutorial walkthrough ──────────────────────────────────────────────────
+    app.add_handler(CommandHandler("tutorial", tutorial.cmd_tutorial, filters=_private))
+    app.add_handler(CallbackQueryHandler(tutorial.callback_tutorial, pattern=r"^tut:"))
+
+    # ── Portfolio CSV Export (owner only) ─────────────────────────────────────
+    app.add_handler(CommandHandler("export", export.cmd_export, filters=_private))
+
+    # ── User Preferences ──────────────────────────────────────────────────────
+    app.add_handler(CommandHandler("prefs", prefs_handler.cmd_prefs, filters=_private))
+
+    # ── Custom FA Screener ────────────────────────────────────────────────────
+    app.add_handler(CommandHandler("fascreen", screener.cmd_fascreen, filters=_private))
+
+    # ── Personal Watchlist (Starter+) ─────────────────────────────────────────
+    app.add_handler(CommandHandler("watchlist", watchlist_handler.cmd_watchlist, filters=_private))
+    app.add_handler(CallbackQueryHandler(watchlist_handler.callback_watchlist, pattern=r"^wl:"))
+
+    app.add_handler(MessageHandler(
+        filters.TEXT & ~filters.COMMAND & _private,
+        ai_chat.handle_ai_message,
+    ))
 
     # ── Unknown command fallback (private only) ──────────────────────────
     app.add_handler(MessageHandler(filters.COMMAND & _private, basic.cmd_unknown))
@@ -122,8 +193,22 @@ def main():
     # ── JobQueue: Auto Swing Broadcast setiap 15 menit (Pro users) ──────
     app.job_queue.run_repeating(
         run_swing_broadcast,
-        interval=900,   # 15 menit dalam detik
-        first=60,       # mulai 60 detik setelah bot start
+        interval=900,
+        first=60,
+    )
+
+    # ── JobQueue: Portfolio SL/TP Alert setiap 15 menit (jam bursa) ─────
+    app.job_queue.run_repeating(
+        portfolio_chat.portfolio_alert_job,
+        interval=900,
+        first=120,
+    )
+
+    # ── JobQueue: Price Alert checker setiap 15 menit (jam bursa) ───────
+    app.job_queue.run_repeating(
+        alerts_handler.check_alerts_job,
+        interval=900,
+        first=180,
     )
 
     # ── Start polling ────────────────────────────────────────────────────

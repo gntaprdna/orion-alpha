@@ -184,27 +184,33 @@ def generate_full_chart(code, period="6mo"):
     y_min = min(data_min, min(all_levels)) * 0.97
     y_max = max(data_max, max(all_levels)) * 1.03
 
-    # ── Matplotlib setup — Discord dark theme ────────────────────────────
-    BG       = '#1a1b1e'
-    BG_PANEL = '#1e1f23'
-    EDGE     = '#2d2e33'
-    GRID     = '#2a2b30'
-    TEXT     = '#e4e4e7'
-    TEXT_DIM = '#8b8d93'
-    TEXT_MUT = '#5c5e66'
-    GREEN    = '#22c55e'
-    GREEN_DM = '#166534'
-    RED      = '#ef4444'
-    RED_DM   = '#7f1d1d'
-    BLUE     = '#3b82f6'
-    AMBER    = '#f59e0b'
-    PURPLE   = '#a78bfa'
-    CYAN     = '#22d3ee'
+    # ── Matplotlib setup — clean light theme ─────────────────────────────
+    BG       = '#ffffff'
+    BG_PANEL = '#f8fafc'
+    EDGE     = '#e2e8f0'
+    GRID     = '#f1f5f9'
+    TEXT     = '#0f172a'
+    TEXT_DIM = '#475569'
+    TEXT_MUT = '#94a3b8'
+    GREEN    = '#16a34a'
+    GREEN_DM = '#dcfce7'
+    RED      = '#dc2626'
+    RED_DM   = '#fee2e2'
+    BLUE     = '#2563eb'
+    AMBER    = '#d97706'
+    PURPLE   = '#7c3aed'
+    CYAN     = '#0891b2'
+
+    # Candlestick colors — bullish: light green fill, bearish: light gray
+    BULL_BODY = '#bbf7d0'
+    BULL_EDGE = '#16a34a'
+    BEAR_BODY = '#e2e8f0'
+    BEAR_EDGE = '#64748b'
 
     plt.rcParams.update({
         'figure.facecolor': BG, 'axes.facecolor': BG_PANEL, 'axes.edgecolor': EDGE,
-        'axes.labelcolor': TEXT_DIM, 'xtick.color': TEXT_MUT, 'ytick.color': TEXT_MUT,
-        'grid.color': GRID, 'grid.alpha': 0.4, 'text.color': TEXT, 'font.size': 10,
+        'axes.labelcolor': TEXT_DIM, 'xtick.color': TEXT_MUT, 'ytick.color': TEXT_DIM,
+        'grid.color': GRID, 'grid.alpha': 0.8, 'text.color': TEXT, 'font.size': 10,
     })
 
     # MACD & BB data for new panels
@@ -235,7 +241,7 @@ def generate_full_chart(code, period="6mo"):
         _j = _i
         while _j < n and ((int(st_vals[_j]) == 1) == _bull if not (st_vals[_j] != st_vals[_j]) else _bull):
             _j += 1
-        color_shade = (*([c/255 for c in (34,197,94)]), 0.05) if _bull else (*([c/255 for c in (239,68,68)]), 0.05)
+        color_shade = (*([c/255 for c in (22,163,74)]), 0.04) if _bull else (*([c/255 for c in (220,38,38)]), 0.04)
         ax_price.axvspan(_i - 0.5, _j - 0.5, color=color_shade)
         _i = _j
 
@@ -246,10 +252,10 @@ def generate_full_chart(code, period="6mo"):
 
     # 3) EMA lines
     _ema_cfg = [
-        (ema20,  '#38bdf8', 1.2, 0.8, 'EMA20'),
-        (ema50,  '#fbbf24', 1.2, 0.8, 'EMA50'),
-        (ema100, PURPLE,    1.0, 0.6, 'EMA100'),
-        (ema200, '#fb923c', 2.0, 0.9, 'EMA200'),
+        (ema20,  '#0284c7', 1.2, 0.9, 'EMA20'),
+        (ema50,  '#d97706', 1.2, 0.9, 'EMA50'),
+        (ema100, PURPLE,    1.0, 0.8, 'EMA100'),
+        (ema200, '#ea580c', 2.0, 0.9, 'EMA200'),
     ]
     for _ema_s, _ema_c, _ema_w, _ema_a, _ema_lbl in _ema_cfg:
         _ema_vals = _ema_s.values
@@ -261,7 +267,7 @@ def generate_full_chart(code, period="6mo"):
                               xytext=(6, 0), textcoords='offset points', va='center',
                               bbox=dict(boxstyle='round,pad=0.15', facecolor=BG_PANEL, alpha=0.8, edgecolor='none'))
 
-    # 4) Candlestick — hollow bullish, filled bearish
+    # 4) Candlestick — bullish: light green fill, bearish: light gray fill
     _cw = 0.55
     for i in range(n):
         o_v = _safe_float(opn.iloc[i])
@@ -274,14 +280,14 @@ def generate_full_chart(code, period="6mo"):
         if body_h < (y_max - y_min) * 0.001:
             body_h = (y_max - y_min) * 0.001
         if is_bull:
-            ax_price.plot([i, i], [l_v, body_low], color=GREEN, linewidth=1.0, zorder=3)
-            ax_price.plot([i, i], [body_low + body_h, h_v], color=GREEN, linewidth=1.0, zorder=3)
+            ax_price.plot([i, i], [l_v, body_low], color=BULL_EDGE, linewidth=0.9, zorder=3)
+            ax_price.plot([i, i], [body_low + body_h, h_v], color=BULL_EDGE, linewidth=0.9, zorder=3)
             ax_price.add_patch(plt.Rectangle((i - _cw/2, body_low), _cw, body_h,
-                              facecolor=BG_PANEL, edgecolor=GREEN, linewidth=1.0, zorder=4))
+                              facecolor=BULL_BODY, edgecolor=BULL_EDGE, linewidth=0.8, zorder=4))
         else:
-            ax_price.plot([i, i], [l_v, h_v], color=RED, linewidth=1.0, zorder=3)
+            ax_price.plot([i, i], [l_v, h_v], color=BEAR_EDGE, linewidth=0.9, zorder=3)
             ax_price.add_patch(plt.Rectangle((i - _cw/2, body_low), _cw, body_h,
-                              facecolor=RED, edgecolor=RED, linewidth=0.5, zorder=4))
+                              facecolor=BEAR_BODY, edgecolor=BEAR_EDGE, linewidth=0.8, zorder=4))
 
     # 5) Current price — glow dot + dashed line
     ax_price.plot(n - 1, price, marker='o', color=BLUE, markersize=6, zorder=7,
@@ -298,7 +304,7 @@ def generate_full_chart(code, period="6mo"):
     _pvt = sig_r.get("pivot") or {}
     _dp = _pvt.get("daily") or {}
     if _dp:
-        for _pk, _pc, _pl in [("pp", '#60a5fa', 'PP'), ("r1", '#4ade80', 'R1'), ("s1", '#f87171', 'S1')]:
+        for _pk, _pc, _pl in [("pp", '#2563eb', 'PP'), ("r1", '#16a34a', 'R1'), ("s1", '#dc2626', 'S1')]:
             ax_price.axhline(y=_dp[_pk], color=_pc, linestyle='-.', linewidth=0.7, alpha=0.35, zorder=2)
             ax_price.annotate(_pl, xy=(1, _dp[_pk]), fontsize=6, color=_pc, alpha=0.6,
                               xytext=(-3, 0), textcoords='offset points', ha='right', va='center')
@@ -331,7 +337,7 @@ def generate_full_chart(code, period="6mo"):
     # Label entry zone: tampilkan midpoint dengan range
     _entry_zone_label = (f'IDEAL Rp {entry_lo:,.0f}  |  MAKS Rp {entry_hi:,.0f}'
                          if entry_lo != entry_hi else f'ENTRY  Rp {entry_lo:,.0f}')
-    _raw_labels.append((entry, _entry_zone_label, BLUE, '#1e3a5f', 9))
+    _raw_labels.append((entry, _entry_zone_label, BLUE, '#dbeafe', 9))
     if sl:
         _raw_labels.append((sl, f'SL  Rp {sl:,.0f}  (-{sl_pct:.1f}%)', RED, RED_DM, 10))
     if tp1:
@@ -339,9 +345,9 @@ def generate_full_chart(code, period="6mo"):
     if tp2:
         _raw_labels.append((tp2, f'TP2  Rp {tp2:,.0f}  (+{tp2_pct:.1f}%)', GREEN, GREEN_DM, 9))
     if nr:
-        _raw_labels.append((nr, f'R  Rp {nr:,.0f}', '#9ca3af', '#374151', 9))
+        _raw_labels.append((nr, f'R  Rp {nr:,.0f}', '#64748b', '#f1f5f9', 9))
     if ns:
-        _raw_labels.append((ns, f'S  Rp {ns:,.0f}', '#9ca3af', '#374151', 9))
+        _raw_labels.append((ns, f'S  Rp {ns:,.0f}', '#64748b', '#f1f5f9', 9))
 
     _raw_labels.sort(key=lambda t: t[0])
     _min_gap = (y_max - y_min) * 0.035
@@ -413,11 +419,12 @@ def generate_full_chart(code, period="6mo"):
         o_v = _safe_float(opn.iloc[i])
         c_v = _safe_float(close.iloc[i])
         is_bull = c_v >= o_v
-        vc = GREEN if is_bull else RED
+        vc = BULL_BODY if is_bull else BEAR_BODY
+        ve = BULL_EDGE if is_bull else BEAR_EDGE
         v_val = float(vol_vals[i]) if not (vol_vals[i] != vol_vals[i]) else 0
         is_spike = v_val > 2 * float(vol_avg_vals[i]) if not (vol_avg_vals[i] != vol_avg_vals[i]) else False
-        _alpha = 0.85 if is_spike else 0.5
-        ax_vol.bar(i, v_val, width=0.6, color=vc, alpha=_alpha, zorder=3, edgecolor='none')
+        _alpha = 1.0 if is_spike else 0.8
+        ax_vol.bar(i, v_val, width=0.6, color=vc, alpha=_alpha, zorder=3, edgecolor=ve, linewidth=0.3)
         if is_spike:
             ax_vol.bar(i, v_val, width=0.6, color='none', edgecolor=AMBER,
                        linewidth=1.5, alpha=0.8, zorder=4)
@@ -447,11 +454,11 @@ def generate_full_chart(code, period="6mo"):
         _mc = GREEN if v >= 0 else RED
         _ma = 0.7 if (i > 0 and abs(v) > abs(float(_mh_vals[i-1]) if not (_mh_vals[i-1] != _mh_vals[i-1]) else 0)) else 0.4
         ax_macd.bar(i, v, width=0.5, color=_mc, alpha=_ma, zorder=3)
-    ax_macd.plot(x, macd_l_s.values, color='#38bdf8', linewidth=1.2, alpha=0.9, zorder=4)
-    ax_macd.plot(x, macd_sg_s.values, color='#fb923c', linewidth=1.0, alpha=0.8, zorder=4)
-    ax_macd.axhline(0, color=TEXT_MUT, linewidth=0.5, alpha=0.4)
+    ax_macd.plot(x, macd_l_s.values, color='#0284c7', linewidth=1.2, alpha=0.9, zorder=4)
+    ax_macd.plot(x, macd_sg_s.values, color='#d97706', linewidth=1.0, alpha=0.8, zorder=4)
+    ax_macd.axhline(0, color=TEXT_MUT, linewidth=0.5, alpha=0.6)
     _ml = _safe_float(macd_l_s.iloc[-1])
-    ax_macd.annotate(f'{_ml:.0f}', xy=(n-1, _ml), fontsize=7, color='#38bdf8',
+    ax_macd.annotate(f'{_ml:.0f}', xy=(n-1, _ml), fontsize=7, color='#0284c7',
                      xytext=(5, 0), textcoords='offset points', va='center', fontweight='bold')
     ax_macd.grid(True, axis='y', color=GRID, alpha=0.3, linewidth=0.3)
     for sp in ax_macd.spines.values():
@@ -584,7 +591,7 @@ def generate_full_chart(code, period="6mo"):
         _cy = _by
         fig.text(_col3, _cy, "PIVOT (D)", fontsize=8, fontweight='bold', color=TEXT_DIM, va='top')
         _cy -= _bl
-        for _pk, _pc in [("r2",'#4ade80'),("r1",'#4ade80'),("pp",'#60a5fa'),("s1",'#f87171'),("s2",'#f87171')]:
+        for _pk, _pc in [("r2",'#16a34a'),("r1",'#16a34a'),("pp",'#2563eb'),("s1",'#dc2626'),("s2",'#dc2626')]:
             fig.text(_col3, _cy, f"{_pk.upper():4s} {_dp[_pk]:>10,.0f}", fontsize=7.5, color=_pc, va='top', family='monospace')
             _cy -= _bl * 0.85
 

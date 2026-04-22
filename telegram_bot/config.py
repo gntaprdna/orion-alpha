@@ -28,6 +28,10 @@ for _id in _admin_raw.split(","):
 PAYMENT_REKENING = os.getenv("PAYMENT_REKENING", "").strip()
 PAYMENT_QRIS     = os.getenv("PAYMENT_QRIS", "").strip()
 
+# ── Owner AI (restricted access) ─────────────────────────────────────────────
+_owner_raw = os.getenv("OWNER_TELEGRAM_ID", "").strip()
+OWNER_TELEGRAM_ID: int = int(_owner_raw) if _owner_raw.isdigit() else 0
+
 # ── UI constants ─────────────────────────────────────────────────────────────
 BOT_NAME    = "Orion"
 BOT_VERSION = "1.0"

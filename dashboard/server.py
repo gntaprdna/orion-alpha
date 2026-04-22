@@ -4,6 +4,8 @@ Orion — Web Dashboard (FastAPI)
 Jalankan: uvicorn dashboard.server:app --host 127.0.0.1 --port 8000 --reload
 """
 import os, sys, time, asyncio
+import matplotlib
+matplotlib.use("Agg")  # must be set before any other matplotlib import
 from pathlib import Path
 from typing import Optional
 
@@ -21,11 +23,13 @@ from core.signal_engine import generate_signal  # noqa: E402
 from core.fundamental import get_fundamental, analyze_fundamental  # noqa: E402
 from core.journal import setup_memory_get_active  # noqa: E402
 from core.backtest import run_backtest_json  # noqa: E402
+from core.charts import generate_full_chart  # noqa: E402
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 import uvicorn
 import yfinance as yf
 import pandas as pd
@@ -79,7 +83,8 @@ def get_prices_batch(codes: list[str]) -> dict:
                     "pct": round(chg / c1 * 100, 2) if c1 else 0,
                     "volume": vol,
                 }
-            except:
+            except Exception as e:
+                print(f"[BATCH PRICE] skip {code}: {e}")
                 continue
         _cache_set("prices_batch", result)
         return result
@@ -144,6 +149,7 @@ def get_signal_from_bot(code: str) -> Optional[dict]:
             "updated":      datetime.now(WIB).strftime("%H:%M WIB"),
         }
         _cache_set(cache_key, result)
+        _cache_set(f"raw_{code}", r)   # simpan full r untuk api_detail
         return result
     except Exception as e:
         print(f"[SIGNAL ERR] {code}: {e}")
@@ -257,8 +263,16 @@ async def api_prices():
 @app.get("/api/detail/{code}")
 async def api_detail(code: str):
     """Full signal detail — sama persis dengan !signal di Discord."""
+    cache_key = f"detail_{code.upper()}"
+    cached = _cache_get(cache_key)
+    if cached:
+        return JSONResponse(cached)
+
     loop = asyncio.get_running_loop()
-    r = await loop.run_in_executor(None, generate_signal, code.upper())
+    # Cek raw cache dari scan — kalau ada, tidak perlu generate_signal ulang
+    r = _cache_get(f"raw_{code.upper()}")
+    if r is None:
+        r = await loop.run_in_executor(None, generate_signal, code.upper())
     if not r:
         return JSONResponse({"error": f"Data tidak tersedia untuk {code}"}, status_code=404)
 
@@ -267,7 +281,7 @@ async def api_detail(code: str):
     sb = r.get("swing_build")
     ichi = r.get("ichi") or {}
 
-    return JSONResponse({
+    result = {
         "code": r.get("code"), "price": r.get("price"),
         "price_chg": r.get("price_chg"), "price_chg_pct": r.get("price_chg_pct"),
         "signal": r.get("signal"), "score": r.get("score"),
@@ -304,12 +318,17 @@ async def api_detail(code: str):
             "entry_zone_lo": sw.get("entry_zone_lo"),
             "entry_zone_hi": sw.get("entry_zone_hi"),
             "checklist": [
-                {"label": lbl, "passed": bool(p)}
-                for lbl, p, _ in (sw.get("checklist") or [])
+                {
+                    "label":  item[0] if isinstance(item, (tuple, list)) else item.get("label", ""),
+                    "passed": bool(item[1] if isinstance(item, (tuple, list)) else item.get("passed", False)),
+                }
+                for item in (sw.get("checklist") or [])
             ],
         } if sw else None,
         "updated": datetime.now(WIB).strftime("%H:%M WIB"),
-    })
+    }
+    _cache_set(cache_key, result)
+    return JSONResponse(result)
 
 
 @app.get("/api/chart-data/{code}")
@@ -345,6 +364,27 @@ async def api_chart_data(code: str, period: str = "6mo"):
     if data:
         _cache_set(cache_key, data)
     return JSONResponse(data)
+
+
+@app.get("/api/chart-image/{code}")
+async def api_chart_image(code: str, period: str = "6mo"):
+    """Return matplotlib full chart as PNG image."""
+    def _render():
+        try:
+            buf, _, _ = generate_full_chart(code.upper(), period)
+            if buf is None:
+                return None
+            return buf.read()
+        except Exception as e:
+            print(f"[CHART-IMG] {code}: {e}")
+            return None
+
+    loop = asyncio.get_running_loop()
+    png = await loop.run_in_executor(None, _render)
+    if png is None:
+        return JSONResponse({"error": "Data tidak tersedia"}, status_code=404)
+    return Response(content=png, media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=300"})
 
 
 @app.get("/api/news")
@@ -460,6 +500,25 @@ async def api_backtest(code: str, period: str = "2y"):
             status_code=404)
     _cache_set(cache_key, data)
     return JSONResponse(data)
+
+
+class AIChatRequest(BaseModel):
+    message: str
+    uid: int = 0
+
+
+@app.post("/api/ai/chat")
+async def api_ai_chat(body: AIChatRequest):
+    """Orion AI chat endpoint — personal use."""
+    if not body.message.strip():
+        return JSONResponse({"error": "Pesan kosong"}, status_code=400)
+    loop = asyncio.get_running_loop()
+    try:
+        from ai.agent import chat as ai_chat
+        response = await loop.run_in_executor(None, ai_chat, body.uid or 9999, body.message)
+        return JSONResponse({"response": response})
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.get("/api/status")

@@ -16,7 +16,7 @@ from core import saas
 from telegram_bot.formatting import (
     format_regime, format_scan_results, esc,
 )
-from telegram_bot.keyboards import scan_sektor_keyboard
+from telegram_bot.keyboards import scan_sektor_keyboard, upgrade_keyboard
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -52,7 +52,11 @@ async def cmd_regime(update: Update, context: ContextTypes.DEFAULT_TYPE):
         for flag in eido_flags:
             msg += f"\n  • {esc(flag)}"
 
-    await update.message.reply_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
+    await update.message.reply_text(
+        msg,
+        parse_mode=ParseMode.MARKDOWN_V2,
+        reply_markup=scan_sektor_keyboard(),
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -79,9 +83,9 @@ async def cmd_scan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if sektor_input in ("all", "semua") and not saas.can_scan_all(uid):
         await update.message.reply_text(
             "🔒 *Scan semua sektor* tersedia mulai paket *Starter*\\.\n\n"
-            "Paket Free bisa scan *per sektor* \\(contoh: `/scan perbankan`\\)\\.\n\n"
-            "👉 Ketik /upgrade untuk unlock semua sektor",
+            "Paket Free bisa scan *per sektor* \\(contoh: `/scan perbankan`\\)\\.",
             parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
 
@@ -125,9 +129,9 @@ async def _do_scan(message, sektor_input: str, is_callback: bool = False):
 
         if codes is None:
             await message.reply_text(
-                f"❓ Sektor *{esc(sektor_input)}* tidak ditemukan\\.\n\n"
-                "Pilihan: perbankan, energi, industri, telko, consumer, emas, properti, all",
+                f"❓ Sektor *{esc(sektor_input)}* tidak ditemukan\\.\n\nPilih dari daftar di bawah:",
                 parse_mode=ParseMode.MARKDOWN_V2,
+                reply_markup=scan_sektor_keyboard(),
             )
             return
 
@@ -158,4 +162,4 @@ async def _do_scan(message, sektor_input: str, is_callback: bool = False):
         return
 
     msg = format_scan_results(results, sektor=label)
-    await info_msg.edit_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
+    await info_msg.edit_text(msg, parse_mode=ParseMode.MARKDOWN_V2, reply_markup=scan_sektor_keyboard())

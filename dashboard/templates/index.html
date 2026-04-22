@@ -11,6 +11,13 @@
   <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
+<script>
+  // Apply saved theme immediately to prevent flash
+  (function(){
+    const t = localStorage.getItem('orion-theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 
 <!-- ── HEADER ── -->
 <header>
@@ -20,7 +27,7 @@
         <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
         <polyline points="16 7 22 7 22 13"></polyline>
       </svg>
-      <span class="logo-text">SignalBot <span class="logo-accent">IDX</span></span>
+      <span class="logo-text">Orion <span class="logo-accent">IDX</span></span>
     </div>
     <div class="market-status closed" id="market-status">
       <span class="status-dot"></span>BURSA TUTUP
@@ -29,6 +36,18 @@
   <div class="header-right">
     <span id="clock" class="clock-display"></span>
     <span id="refresh-countdown" class="countdown-text"></span>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">
+      <svg class="icon-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="5"></circle>
+        <line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+        <line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+      </svg>
+    </button>
     <button class="refresh-btn" onclick="manualRefresh()" title="Refresh data">
       <svg class="refresh-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="23 4 23 10 17 10"></polyline>
@@ -169,28 +188,6 @@
       </div>
     </div>
 
-    <!-- Setup Memory -->
-    <div id="setup-memory-section" class="setup-memory-section" style="display:none;">
-      <div class="section-header">
-        <h3 class="section-title">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
-          Setup Memory &mdash; Re-Entry Zones
-        </h3>
-        <span id="setup-count" class="section-count"></span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Kode</th><th>Setup</th><th>Quality</th><th>Harga Detect</th>
-              <th>Entry Zone</th><th>SL</th><th>TP1</th><th>R:R</th>
-              <th>Detected</th><th>Expires</th><th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="setup-tbody"></tbody>
-        </table>
-      </div>
-    </div>
 
   </section>
 
@@ -215,7 +212,15 @@
       <div class="filter-actions">
         <div class="search-wrap">
           <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input id="search-input" type="text" placeholder="Cari kode saham..." oninput="filterTable()" />
+          <input id="search-input" type="text" placeholder="Filter watchlist..." oninput="filterTable()" />
+        </div>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input id="custom-code-input" type="text" placeholder="Cek kode lain..." maxlength="10"
+            onkeydown="if(event.key==='Enter') lookupCustomCode(this)" />
+          <button class="lookup-go-btn" onclick="lookupCustomCode()" title="Analisis">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
         </div>
         <div class="view-toggle">
           <button class="view-btn active" onclick="setView('table',this)" title="Table view">
@@ -467,7 +472,7 @@
         <button class="chart-period" onclick="loadChart(panelCode,'6mo',this)">6M</button>
         <button class="chart-period" onclick="loadChart(panelCode,'1y',this)">1Y</button>
       </div>
-      <div id="chart-container" style="width:100%;height:420px;border-radius:8px;overflow:hidden;"></div>
+      <div id="chart-container" style="width:100%;border-radius:8px;overflow:hidden;min-height:200px;"></div>
     </div>
 
     <!-- FA Panel -->
@@ -483,9 +488,56 @@
     <span class="footer-sep">&middot;</span>
     <span>Data yfinance (delay ~15 menit)</span>
     <span class="footer-sep">&middot;</span>
-    <span>Bukan rekomendasi investasi resmi</span>
+    <span id="footer-clock"></span>
   </div>
 </footer>
+
+<!-- ── ORION AI FLOATING BUTTON ── -->
+<button class="ai-fab" id="ai-fab" onclick="toggleAIPanel()" title="Orion AI">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2a10 10 0 0 1 10 10c0 5.52-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2z"/>
+    <path d="M8 12h.01M12 12h.01M16 12h.01"/>
+  </svg>
+  <span class="ai-fab-label">Orion AI</span>
+</button>
+
+<!-- ── ORION AI CHAT PANEL ── -->
+<div class="ai-panel" id="ai-panel">
+  <div class="ai-panel-header">
+    <div class="ai-panel-title">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 0 1 10 10c0 5.52-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>
+      Orion AI
+    </div>
+    <div class="ai-panel-actions">
+      <button class="ai-clear-btn" onclick="clearAIHistory()" title="Reset chat">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 .49-3.29"></path></svg>
+      </button>
+      <button class="ai-close-btn" onclick="toggleAIPanel()" title="Tutup">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="ai-messages" id="ai-messages">
+    <div class="ai-msg ai-msg-bot">
+      <div class="ai-msg-bubble">Halo! Tanya apa aja soal saham IDX — analisis teknikal, fundamental, kondisi market, atau minta buatin konten signal.</div>
+    </div>
+  </div>
+
+  <div class="ai-input-row">
+    <textarea class="ai-input" id="ai-input" placeholder="Tanya soal BBCA, market, atau minta konten..." rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendAIMessage()}"
+      oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
+    <button class="ai-send-btn" onclick="sendAIMessage()" id="ai-send-btn">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+    </button>
+  </div>
+  <div class="ai-hints">
+    <span onclick="aiQuick('Market gimana hari ini?')">Market hari ini</span>
+    <span onclick="aiQuick('Scan saham BUY sekarang')">Scan BUY</span>
+    <span onclick="aiQuick('Buatin konten signal BBCA')">Konten BBCA</span>
+  </div>
+</div>
 
 <script src="/static/app.js"></script>
 </body>

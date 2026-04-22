@@ -168,112 +168,101 @@ bot.remove_command("help")
 
 def breakout_embed(b, is_alert=False):
     """Embed untuk satu event breakout/near-breakout."""
-    status = b["status"]
-    color  = (0x00e676 if status == "breakout" else
-              0xff1744 if status == "breakdown" else
-              0xffa726 if status == "near_up"   else 0xef9a9a)
+    status  = b["status"]
+    color   = (0x00e676 if status == "breakout" else
+               0xff1744 if status == "breakdown" else
+               0xffa726 if status == "near_up"   else 0xef9a9a)
     now_str = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
-    prefix  = "🔔 **ALERT** — " if is_alert else ""
 
     pct_move = round((b["price"] - b["prev"]) / b["prev"] * 100, 2)
+    _prefix  = "🔔 " if is_alert else ""
     e = discord.Embed(
-        title=f"{prefix}{b['type']} — {b['code']}",
+        title=f"{_prefix}{b['type']} — {b['code']}",
         description=(
-            f"**Level:** Rp {b['level']:,.0f}\n"
-            f"**Harga:** Rp {b['price']:,.0f}  "
-            f"({'▲' if pct_move>=0 else '▼'} {abs(pct_move):.2f}% dari kemarin)"),
+            f"Level  **Rp {b['level']:,.0f}**\n"
+            f"Harga  **Rp {b['price']:,.0f}**  "
+            f"{'▲' if pct_move>=0 else '▼'} {abs(pct_move):.2f}%"
+        ),
         color=color, timestamp=datetime.now())
 
-    vol_str = f"{'✅' if b['vol_ok'] else '⚠️'} **{b['vol_ratio']}x** rata-rata 20 hari"
-    adx_str = f"{'🟢 Kuat' if b['adx']>25 else '🟡 Sedang' if b['adx']>18 else '🔴 Lemah'} ({b['adx']})"
-
+    _vol_icon = "✅" if b["vol_ok"] else "⚠️"
+    _adx_icon = "🟢" if b["adx"] > 25 else "🟡" if b["adx"] > 18 else "🔴"
     e.add_field(name="📊 Konfirmasi", value=(
-        f"• Volume: {vol_str}\n"
-        f"• ADX: {adx_str}\n"
-        f"• ATR(14): Rp {b['atr']:,.0f}"), inline=True)
+        f"Vol  {_vol_icon} **{b['vol_ratio']}x**  rata-20\n"
+        f"ADX  {_adx_icon} **{b['adx']}**\n"
+        f"ATR  Rp {b['atr']:,.0f}"
+    ), inline=True)
 
     if status in ("breakout", "breakdown") and b.get("tp1") and b.get("sl"):
         e.add_field(name="🎯 Level Trading", value=(
-            f"• TP1 (2×ATR): **Rp {b['tp1']:,.0f}**\n"
-            f"• Stop Loss:   **Rp {b['sl']:,.0f}**\n"
-            f"• Risk:Reward: **1:{b['rr']}**"), inline=True)
+            f"TP1  **Rp {b['tp1']:,.0f}**\n"
+            f"SL   **Rp {b['sl']:,.0f}**\n"
+            f"R:R  **1:{b['rr']}**"
+        ), inline=True)
     elif b.get("pct_to_level"):
-        direction = "resistance" if status == "near_up" else "support"
+        _dir = "resistance" if status == "near_up" else "support"
         e.add_field(name="📐 Jarak ke Level",
-            value=f"**{b['pct_to_level']:.2f}%** dari {direction} Rp {b['level']:,.0f}",
-            inline=True)
+                    value=f"**{b['pct_to_level']:.2f}%** dari {_dir}  Rp {b['level']:,.0f}",
+                    inline=True)
 
-    # Panduan
     guides = {
-        "breakout":  "✅ Volume konfirmasi breakout. Bisa entry dengan SL di bawah level lama.",
-        "breakdown": "⚠️ Volume konfirmasi breakdown. Hindari BUY, waspadai penurunan lanjutan.",
-        "near_up":   "👀 Harga mendekati resistance. Pantau volume, siap entry jika tembus.",
-        "near_down": "⚠️ Harga mendekati support. Siap pantau apakah mantul atau jebol.",
+        "breakout":  "✅ Volume konfirmasi breakout — entry dengan SL di bawah level lama.",
+        "breakdown": "⚠️ Volume konfirmasi breakdown — hindari BUY, waspadai penurunan lanjutan.",
+        "near_up":   "👀 Mendekati resistance — pantau volume, siap entry jika tembus.",
+        "near_down": "⚠️ Mendekati support — pantau apakah mantul atau jebol.",
     }
-    if not b["vol_ok"] and status in ("breakout","breakdown"):
-        guide = "⚠️ Volume LEMAH — breakout belum terkonfirmasi. Tunggu volume naik."
-    else:
-        guide = guides.get(status, "")
-    e.add_field(name="💡 Panduan", value=guide, inline=False)
-    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi")
+    guide = ("⚠️ Volume lemah — belum terkonfirmasi. Tunggu volume naik."
+             if not b["vol_ok"] and status in ("breakout", "breakdown")
+             else guides.get(status, ""))
+    e.add_field(name="💡", value=guide, inline=False)
+    e.set_footer(text=f"{now_str}  ·  Edukatif, bukan saran investasi")
     return e
 
 
 def swing_embed(r):
     """Embed detail untuk satu saham hasil swing screener."""
     now_str = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
-    color = 0x00e676 if r["score"] >= 8 else 0x66bb6a if r["score"] >= 6.5 else 0xffc107
+    color   = 0x00e676 if r["score"] >= 8 else 0x66bb6a if r["score"] >= 6.5 else 0xffc107
     e = discord.Embed(
-        title=f"🔄 Swing Setup — {r['code']}",
+        title=f"⚡ Swing — {r['code']}",
         description=(
-            f"**{r['rating']}** | Skor {r['score']}/10\n"
-            f"Harga: **Rp {r['price']:,.0f}**"
+            f"**{r['rating']}**  ·  Skor {r['score']}/10\n"
+            f"Rp **{r['price']:,.0f}**"
         ),
         color=color, timestamp=datetime.now())
 
-    # Alasan lolos filter
-    e.add_field(name="✅ Alasan Swing",
-        value="\n".join([f"• {rsn}" for rsn in r["reasons"]]),
-        inline=False)
+    e.add_field(name="✅ Alasan",
+                value="\n".join(f"• {rsn}" for rsn in r["reasons"]),
+                inline=False)
 
-    # Indikator ringkas
-    ema_status = []
-    if r["price"] > r["ema20"]:  ema_status.append("EMA20 ✅")
-    if r["price"] > r["ema50"]:  ema_status.append("EMA50 ✅")
-    if r["price"] > r["ema200"]: ema_status.append("EMA200 ✅")
-    _obv_lbl = "Akumulasi ✅ (uang masuk)" if r['obv_confirm'] else "Distribusi ⚠️ (uang keluar)"
+    # Indicators (inline) + Plan (inline)
+    _ema = "  ".join(f"EMA{n} ✅" for n in (20, 50, 200) if r["price"] > r[f"ema{n}"])
+    _obv = "Akum ✅" if r["obv_confirm"] else "Distr ⚠️"
     e.add_field(name="📊 Indikator", value=(
-        f"• RSI: **{r['rsi']}**\n"
-        f"• MACD Hist: **{r['macd_hist']:+.2f}** {'✨ Golden Cross' if r['golden_cross'] else ''}\n"
-        f"• ADX: **{r['adx']}** {'🔥' if r['adx'] >= 25 else ''}\n"
-        f"• Volume: **{r['vol_ratio']}x** avg\n"
-        f"• Supertrend: **{'Bullish ✅' if r['st_bull'] else 'Bearish ❌'}** (Rp {r['st_line']:,.0f})\n"
-        f"• CMF: **{r['cmf']:+.4f}** | OBV: **{_obv_lbl}**\n"
-        f"• EMA: {' | '.join(ema_status)}"
-    ), inline=False)
+        f"RSI  **{r['rsi']}**  ·  ADX  **{r['adx']}** {'🔥' if r['adx']>=25 else ''}\n"
+        f"Vol  **{r['vol_ratio']}x**  ·  ST  {'✅ Bull' if r['st_bull'] else '❌ Bear'}\n"
+        f"MACD Hist  **{r['macd_hist']:+.2f}**  ·  CMF  **{r['cmf']:+.4f}**\n"
+        f"OBV  {_obv}  ·  {_ema or 'Semua di bawah EMA'}"
+    ), inline=True)
 
-    # Entry plan
-    risk_pct = round((r["price"] - r["sl"]) / r["price"] * 100, 1)
-    tp1_pct = round((r["tp1"] - r["price"]) / r["price"] * 100, 1)
-    tp2_pct = round((r["tp2"] - r["price"]) / r["price"] * 100, 1)
-    e.add_field(name="🎯 Swing Plan", value=(
-        f"• Entry: **Rp {r['price']:,.0f}**\n"
-        f"• Stop Loss: **Rp {r['sl']:,.0f}** (-{risk_pct}%)\n"
-        f"• Target 1: **Rp {r['tp1']:,.0f}** (+{tp1_pct}%)\n"
-        f"• Target 2: **Rp {r['tp2']:,.0f}** (+{tp2_pct}%)\n"
-        f"• R:R Ratio: **1:{r['rr']}**\n"
-        f"• ATR: **Rp {r['atr']:,.0f}** (volatilitas harian)"
-    ), inline=False)
+    risk_pct = round((r["price"] - r["sl"])  / r["price"] * 100, 1)
+    tp1_pct  = round((r["tp1"]   - r["price"]) / r["price"] * 100, 1)
+    tp2_pct  = round((r["tp2"]   - r["price"]) / r["price"] * 100, 1)
+    e.add_field(name="🎯 Plan", value=(
+        f"Entry  **{r['price']:,.0f}**\n"
+        f"SL     **{r['sl']:,.0f}**  (-{risk_pct}%)\n"
+        f"TP1    **{r['tp1']:,.0f}**  (+{tp1_pct}%)\n"
+        f"TP2    **{r['tp2']:,.0f}**  (+{tp2_pct}%)\n"
+        f"R:R    **1:{r['rr']}**"
+    ), inline=True)
 
-    # S/R
-    sr_lines = []
-    if r["support"]:  sr_lines.append(f"Support: **Rp {r['support']:,.0f}**")
-    if r["resist"]:   sr_lines.append(f"Resistance: **Rp {r['resist']:,.0f}**")
-    if sr_lines:
-        e.add_field(name="📐 Support & Resistance", value=" | ".join(sr_lines), inline=False)
+    sr_parts = []
+    if r.get("support"): sr_parts.append(f"S  **{r['support']:,.0f}**")
+    if r.get("resist"):  sr_parts.append(f"R  **{r['resist']:,.0f}**")
+    if sr_parts:
+        e.add_field(name="📐 S/R  ·  Hold 1W–1M (daily)", value="  ·  ".join(sr_parts), inline=False)
 
-    e.add_field(name="⏱ Timeframe", value="Swing **1 minggu – 1 bulan** (daily)", inline=False)
-    e.set_footer(text=f"Orion v2.0.6 • {now_str} • ⚠️ Bukan rekomendasi investasi • {random.choice(TIPS)}")
+    e.set_footer(text=f"{now_str}  ·  {random.choice(TIPS)}")
     return e
 
 
@@ -282,35 +271,31 @@ def swing_scan_embed(results, label):
     now_str = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
     results = sorted(results, key=lambda x: x["score"], reverse=True)
     e = discord.Embed(
-        title=f"🔄 Swing Screener — {label}",
-        description=(
-            f"{now_str} | **{len(results)}** saham lolos filter swing\n"
-            f"Timeframe: 1 minggu – 1 bulan (daily)"
-        ),
+        title=f"⚡ Swing Screener — {label}",
+        description=f"**{len(results)}** saham lolos  ·  {now_str}",
         color=0x66bb6a, timestamp=datetime.now())
 
     if results:
         lines = []
         for r in results[:15]:
-            stars = "⭐⭐⭐" if r["score"] >= 8 else "⭐⭐" if r["score"] >= 6.5 else "⭐"
-            rr_str = f"R:R 1:{r['rr']}" if r['rr'] > 0 else ""
+            stars  = "★★★" if r["score"] >= 8 else "★★" if r["score"] >= 6.5 else "★"
+            rr_str = f"R:R 1:{r['rr']}" if r["rr"] > 0 else ""
             lines.append(
-                f"`{r['code']}` Rp {r['price']:,.0f} | "
-                f"Skor **{r['score']}** {stars} | "
-                f"RSI {r['rsi']} | Vol {r['vol_ratio']}x | {rr_str}"
+                f"`{r['code']:<5}` Rp {r['price']:>8,.0f}  "
+                f"**{r['score']}** {stars}  RSI {r['rsi']}  Vol {r['vol_ratio']}x"
+                + (f"  {rr_str}" if rr_str else "")
             )
-        e.add_field(name="🟢 Swing Candidates", value="\n".join(lines), inline=False)
+        e.add_field(name="🟢 Candidates", value="\n".join(lines), inline=False)
 
-        # Top pick detail
         top = results[0]
-        e.add_field(name=f"🏆 Top Pick: {top['code']}", value=(
-            f"• Entry: Rp {top['price']:,.0f} → SL: Rp {top['sl']:,.0f} → TP: Rp {top['tp1']:,.0f}\n"
-            f"• R:R **1:{top['rr']}** | {' | '.join(top['reasons'][:3])}"
+        e.add_field(name=f"🏆 Top Pick  {top['code']}", value=(
+            f"Entry **{top['price']:,.0f}**  →  SL **{top['sl']:,.0f}**  →  TP **{top['tp1']:,.0f}**\n"
+            f"R:R **1:{top['rr']}**  ·  {' · '.join(top['reasons'][:3])}"
         ), inline=False)
     else:
-        e.add_field(name="", value="Tidak ada saham yang lolos filter swing saat ini.", inline=False)
+        e.description += "\n\nTidak ada saham yang lolos filter swing saat ini."
 
-    e.set_footer(text=f"⚠️ Bukan rekomendasi investasi • {random.choice(TIPS)}")
+    e.set_footer(text=f"Edukatif, bukan saran investasi  ·  {random.choice(TIPS)}")
     return e
 
 
@@ -496,7 +481,7 @@ class SignalView(ui.View):
         overall=("🟢 KUAT BULLISH" if bulls>=9 else "🟩 BULLISH" if bulls>=6 else
                  "🔴 KUAT BEARISH" if bulls<=3 else "🟥 BEARISH" if bulls<=5 else "🟡 MIXED")
         e.add_field(name="📊 Konsensus MTF", value=f"**{overall}** (total bull: {bulls}/12)", inline=False)
-        e.set_footer(text=f"Orion v2.0.6 • {now} • ⚠️ Edukatif")
+        e.set_footer(text=f"{now}  ·  Edukatif")
         await interaction.followup.send(embed=e)
 
     @ui.button(label="🔎 Detail", style=discord.ButtonStyle.secondary)
@@ -1750,33 +1735,33 @@ def _trunc(text: str, n: int = 1024) -> str:
 # ═══════════════════════════════════════════════════════════════════════════════
 # EMBED BUILDERS
 # ═══════════════════════════════════════════════════════════════════════════════
-def score_bar(score):
-    filled = int(score/10)
-    icons = {range(0,30):"🟥", range(30,50):"🟨", range(50,70):"🟩", range(70,101):"🟩"}
-    icon = next((v for k,v in icons.items() if int(score) in k), "⬜")
-    return f"{icon*filled}{'⬜'*(10-filled)} {score:.0f}%"
+def _bar(val, total=100, width=8) -> str:
+    """Compact ASCII progress bar. val=75 → '██████░░'"""
+    filled = round(max(0, min(val, total)) / total * width)
+    return "█" * filled + "░" * (width - filled)
 
-def score_label(score):
-    """Label kualitas Skor TA — beri user baseline untuk interpretasi."""
+def score_bar(score) -> str:
+    icon = "🟢" if score >= 65 else "🟡" if score >= 45 else "🔴"
+    return f"{icon} `{_bar(score)}` **{score:.0f}**  {score_label(score)}"
+
+def score_label(score) -> str:
     if score >= 75: return "Sangat Kuat"
     if score >= 60: return "Kuat"
     if score >= 50: return "Sedang"
     if score >= 40: return "Lemah"
     return "Sangat Lemah"
 
-def confluence_bar(c, total=12):
-    filled = c; empty = total - c
-    icon = "🟢" if c >= 8 else "🟡" if c >= 5 else "🔴"
-    return f"{icon*filled}{'⬜'*empty} {c}/{total}"
+def confluence_bar(c, total=12) -> str:
+    icon  = "🟢" if c >= 8 else "🟡" if c >= 5 else "🔴"
+    label = "Kuat" if c >= 8 else "Sedang" if c >= 5 else "Lemah"
+    return f"{icon} **{c}/{total}**  {label}"
 
-def risk_bar(risk_score):
-    """Render risk meter bar 0-100."""
-    filled = int(risk_score / 10)
-    if risk_score <= 25: icon = "🟩"
-    elif risk_score <= 45: icon = "🟨"
-    elif risk_score <= 65: icon = "🟧"
-    else: icon = "🟥"
-    return f"{icon * filled}{'⬜' * (10 - filled)} {risk_score}/100"
+def risk_bar(risk_score) -> str:
+    if risk_score <= 25:  icon, label = "🟢", "Rendah"
+    elif risk_score <= 45: icon, label = "🟡", "Sedang"
+    elif risk_score <= 65: icon, label = "🟠", "Tinggi"
+    else:                  icon, label = "🔴", "Sangat Tinggi"
+    return f"{icon} `{_bar(risk_score)}` {risk_score}/100  {label}"
 
 def _fmt_rupiah_short(val):
     """Format Rupiah singkat: jt / M / T."""
@@ -1788,490 +1773,397 @@ def _fmt_rupiah_short(val):
     return f"{sign}{val:,.0f}"
 
 def signal_embed(r):
-    """Concise decision-ready swing signal embed (v2.0.6)."""
-    s = r["signal"]
-    c = (0x00e676 if "STRONG BUY" in s else 0x43aa2a if "BUY" in s
-         else 0xff1744 if "STRONG SELL" in s else 0xd163a7 if "SELL" in s else 0xe8af34)
-    now = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
+    """Concise decision-ready swing signal embed."""
+    s    = r["signal"]
+    c    = (0x00e676 if "STRONG BUY" in s else 0x43aa2a if "BUY" in s
+            else 0xff1744 if "STRONG SELL" in s else 0xd163a7 if "SELL" in s else 0xe8af34)
+    now  = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
 
     setup = r.get("swing_setup")
-    sb = r.get("swing_build")
-    _chg = r.get("price_chg", 0)
-    _chg_pct = r.get("price_chg_pct", 0)
-    _chg_icon = "🟢 +" if _chg > 0 else "🔴 " if _chg < 0 else "⚪ "
+    sb    = r.get("swing_build")
+    _chg      = r.get("price_chg", 0)
+    _chg_pct  = r.get("price_chg_pct", 0)
+    _chg_icon = "▲ +" if _chg > 0 else "▼ " if _chg < 0 else "─ "
 
-    # ── Title + Description ──────────────────────────────────────────────
-    if setup:
-        _ct = setup.get("counter_trend") or bool(r.get("counter_trend_warnings"))
-        _ct_badge = "  ⚠️ COUNTER-TREND" if _ct else ""
+    # ── Shared IDX context helpers ────────────────────────────────────────
+    _tp   = r.get("trend_profile") or {}
+    _ti   = r.get("trendiness")   or {}
+    _ff   = r.get("foreign_flow_label") or "N/A"
+    _rs   = r.get("relative_strength") or {}
+    _ara  = r.get("ara_arb") or {}
+    _liq  = r.get("liquidity_grade") or "N/A"
+
+    def _trend_context_field():
+        """Build combined Trend Profile + IDX Context field value."""
+        lines = []
+        # Trend profile
+        if _tp.get("state") and _tp["state"] != "UNKNOWN":
+            _state_icon = "🟢" if "UPTREND" in _tp["state"] else "🔴" if "DOWNTREND" in _tp["state"] else "🟡"
+            _state_lbl  = _tp.get("label", _tp["state"].replace("_", " ").title())
+            _t_score    = _ti.get("score", 50)
+            _t_lbl      = _ti.get("label", "MIXED")
+            _t_icon     = "✅" if _t_lbl == "TRENDY" else "⚠️" if _t_lbl == "MIXED" else "❌"
+            _diags      = []
+            if _tp.get("slope_pct") is not None:
+                _diags.append(f"slope {_tp['slope_pct']:+.1f}%")
+            if _tp.get("hh_count") is not None:
+                _diags.append(f"HH/HL {_tp['hh_count']}/{_tp.get('hl_count', 0)}")
+            _diag_str = "  ·  " + "  ·  ".join(_diags) if _diags else ""
+            lines.append(f"{_state_icon} **{_state_lbl}**{_diag_str}")
+            lines.append(f"{_t_icon} Trendiness {_t_score}/100 ({_t_lbl})")
+        # IDX context
+        _rs_diff = _rs.get("rs_diff")
+        if _rs.get("sector"):
+            _rs_str = f"{_rs['sector'].title()}  {_rs.get('label', '')}"
+            if _rs_diff is not None:
+                _rs_str += f"  ({_rs_diff:+.1f}%)"
+        else:
+            _rs_str = ""
+        _ara_str = _ara.get("note") or "ARA/ARB: aman"
+        ctx_parts = [f"Dana: {_ff}"]
+        if _rs_str:
+            ctx_parts.append(_rs_str)
+        ctx_parts.append(_ara_str)
+        ctx_parts.append(f"Likuiditas: {_liq}")
+        ctx_parts = [p for p in ctx_parts if p]  # drop any None/empty
+        lines.append("  ·  ".join(ctx_parts[:2]))
+        if len(ctx_parts) > 2:
+            lines.append("  ·  ".join(ctx_parts[2:]))
+        return "\n".join(lines)
+
+    # ── Embed with swing setup ────────────────────────────────────────────
+    if setup and sb:
+        _ct       = setup.get("counter_trend") or bool(r.get("counter_trend_warnings"))
+        _hold     = setup.get("holding_days", (0, 0))
+        _hold_str = f"{_hold[0]}–{_hold[1]}" if isinstance(_hold, (tuple, list)) else str(_hold)
+        _title    = f"{'⚠️ ' if _ct else ''}📊 {setup['setup_name']} — {r['code']}"
+
         e = discord.Embed(
-            title=f"📊 SWING SETUP — {r['code']}{_ct_badge}",
+            title=_title,
             description=(
-                f"**Harga:** Rp {r['price']:,.0f} ({_chg_icon}{_chg:,.0f} / {_chg_pct:+.2f}%)\n"
-                f"**Setup:** {setup['setup_name']}  |  **Quality:** {setup['quality']}/100\n"
-                f"**Bias:** {s}  |  **Horizon:** {setup['holding_days'][0]}–{setup['holding_days'][1]} hari"
-                + (f"\n_⚠️ Setup melawan tren mayor — kurangi size, SL ketat_" if _ct else "")),
+                f"Rp **{r['price']:,.0f}**  {_chg_icon}{abs(_chg):,.0f}  ({_chg_pct:+.2f}%)\n"
+                f"**{s}**  ·  Q {setup['quality']}/100  ·  Hold {_hold_str} hari"
+                + (f"\n*⚠️ Counter-trend — kurangi size, SL ketat*" if _ct else "")
+            ),
             color=c, timestamp=datetime.now())
 
-        # ── Entry / SL / TP ──────────────────────────────────────────────
-        sltp = sb["sltp"]
-        size = sb["size"]
-        direction_bull = setup["direction"] == "bullish"
-        entry_lo = setup.get("entry_zone_lo", r["price"])
-        entry_hi = setup.get("entry_zone_hi", r["price"])
-        if entry_lo != entry_hi:
-            entry_str = f"Rp {entry_lo:,.0f} _(limit ideal)_  |  maks Rp {entry_hi:,.0f}"
-        else:
-            entry_str = f"Rp {entry_lo:,.0f}"
+        # Entry Plan
+        sltp       = sb["sltp"]
+        size       = sb["size"]
+        bull       = setup["direction"] == "bullish"
+        ez_lo      = setup.get("entry_zone_lo", r["price"])
+        ez_hi      = setup.get("entry_zone_hi", r["price"])
+        entry_str  = (f"Rp {ez_lo:,.0f} – {ez_hi:,.0f}" if ez_lo != ez_hi
+                      else f"Rp {ez_lo:,.0f}")
+        sl_pct     = abs(r["price"] - sltp["sl"])  / r["price"] * 100
+        tp1_pct    = abs(sltp["tp1"] - r["price"]) / r["price"] * 100
+        tp2_pct    = abs(sltp["tp2"] - r["price"]) / r["price"] * 100
+        sign_tp    = "+" if bull else "-"
+        sign_sl    = "-" if bull else "+"
 
-        sl_pct = abs(r["price"] - sltp["sl"]) / r["price"] * 100
-        tp1_pct = abs(sltp["tp1"] - r["price"]) / r["price"] * 100
-        tp2_pct = abs(sltp["tp2"] - r["price"]) / r["price"] * 100
+        e.add_field(name="🎯 Entry Plan", value=(
+            f"🔵 **Entry:** {entry_str}\n"
+            f"🛑 **SL:**    Rp {sltp['sl']:,.0f}  ({sign_sl}{sl_pct:.1f}%)  _{sltp['sl_reason']}_\n"
+            f"✅ **TP1:**   Rp {sltp['tp1']:,.0f}  ({sign_tp}{tp1_pct:.1f}%)  _{sltp['tp1_reason']}_\n"
+            f"✅ **TP2:**   Rp {sltp['tp2']:,.0f}  ({sign_tp}{tp2_pct:.1f}%)  _{sltp['tp2_reason']}_\n"
+            f"⚖️ **R:R:**   1 : {sltp['rr']}"),
+            inline=False)
 
-        if direction_bull:
-            e.add_field(name="💰 Entry & Risk Plan", value=(
-                f"🎯 **Entry Ideal:** {entry_str}\n"
-                f"🛡️ **Stop Loss:** Rp {sltp['sl']:,.0f} (-{sl_pct:.1f}%) _{sltp['sl_reason']}_\n"
-                f"🎯 **TP1:** Rp {sltp['tp1']:,.0f} (+{tp1_pct:.1f}%) _{sltp['tp1_reason']}_ → exit 50%\n"
-                f"🎯 **TP2:** Rp {sltp['tp2']:,.0f} (+{tp2_pct:.1f}%) _{sltp['tp2_reason']}_ → trail sisa\n"
-                f"📐 **R:R = 1 : {sltp['rr']}**"),
-                inline=False)
-        else:
-            e.add_field(name="💰 Entry & Risk Plan", value=(
-                f"⚠️ **Bounce Zone:** {entry_str}\n"
-                f"🛡️ **Stop Loss:** Rp {sltp['sl']:,.0f} (+{sl_pct:.1f}%) _{sltp['sl_reason']}_\n"
-                f"🎯 **TP1:** Rp {sltp['tp1']:,.0f} (-{tp1_pct:.1f}%) _{sltp['tp1_reason']}_\n"
-                f"🎯 **TP2:** Rp {sltp['tp2']:,.0f} (-{tp2_pct:.1f}%) _{sltp['tp2_reason']}_\n"
-                f"📐 **R:R = 1 : {sltp['rr']}**"),
-                inline=False)
-
-        # ── Setup Checklist ──────────────────────────────────────────────
+        # Checklist
         check = setup.get("checklist", [])
         if check:
-            passed = sum(1 for _, ok, _ in check if ok)
+            passed = sum(1 for item in check if (item[1] if isinstance(item, (tuple, list)) else item.get("passed", False)))
             cl_lines = []
-            for label, ok, detail in check:
-                icon = "✅" if ok else "⚠️"
-                line = f"{icon} {label}"
-                if detail:
-                    line += f" _({detail})_"
-                cl_lines.append(line)
+            for item in check[:6]:
+                if isinstance(item, (tuple, list)):
+                    lbl, ok = item[0], item[1]
+                    det = item[2] if len(item) > 2 else ""
+                else:
+                    lbl, ok, det = item.get("label",""), item.get("passed", False), item.get("detail","")
+                cl_lines.append(f"{'✅' if ok else '⚠️'} {lbl}" + (f" _({det})_" if det else ""))
             e.add_field(
-                name=f"📋 Setup Checklist ({passed}/{len(check)})",
-                value="\n".join(cl_lines), inline=False)
+                name=f"📋 Checklist  {passed}/{len(check)}",
+                value="\n".join(cl_lines), inline=True)
 
-        # ── Trend Profile (per-emiten trend-following diagnostics) ──────
-        _tp = r.get("trend_profile") or {}
-        _ti = r.get("trendiness") or {}
-        if _tp.get("state") and _tp["state"] != "UNKNOWN":
-            _state = _tp.get("state", "")
-            _state_label = _tp.get("label", _state.replace("_", " ").title())
-            _slope_pct = _tp.get("slope_pct")
-            _dist_atr = _tp.get("dist_ema200_atr")
-            _hh_count = _tp.get("hh_count")
-            _hl_count = _tp.get("hl_count")
-            _days_200 = _tp.get("days_above_200")
+        # Trend Profile + IDX Context (combined, inline)
+        _ctx = _trend_context_field()
+        if _ctx:
+            e.add_field(name="📈 Trend & Konteks", value=_ctx, inline=True)
 
-            # State icon
-            _state_icon = ("🟢" if "UPTREND" in _state else
-                           "🔴" if "DOWNTREND" in _state else "🟡")
-
-            tp_lines = [f"{_state_icon} **State:** {_state_label}"]
-
-            _diag_parts = []
-            if _slope_pct is not None:
-                _diag_parts.append(f"EMA50 slope {_slope_pct:+.1f}%")
-            if _dist_atr is not None:
-                _diag_parts.append(f"dist EMA200 {_dist_atr:+.1f} ATR")
-            if _hh_count is not None and _hl_count is not None:
-                _diag_parts.append(f"HH/HL {_hh_count}/{_hl_count}")
-            if _days_200:
-                _diag_parts.append(f"{_days_200}d > EMA200")
-            if _diag_parts:
-                tp_lines.append("• " + " • ".join(_diag_parts))
-
-            # Trendiness score bar
-            _t_score = _ti.get("score", 50)
-            _t_label = _ti.get("label", "MIXED")
-            _t_icon = ("✅" if _t_label == "TRENDY" else
-                       "⚠️" if _t_label == "MIXED" else "❌")
-            _avg_len = _ti.get("avg_trend_len")
-            _t_line = f"{_t_icon} **Trendiness:** {_t_score}/100 ({_t_label})"
-            if _avg_len:
-                _t_line += f" • avg episode {_avg_len:.0f}d"
-            tp_lines.append(_t_line)
-
-            e.add_field(name="📈 Trend Profile",
-                        value="\n".join(tp_lines), inline=False)
-
-        # ── IDX Context ──────────────────────────────────────────────────
-        idx_lines = []
-        _ff = r.get("foreign_flow_label", "N/A")
-        idx_lines.append(f"• Arus Dana 5D: {_ff}")
-        _rs = r.get("relative_strength") or {}
-        if _rs.get("sector"):
-            idx_lines.append(
-                f"• Sektor: {_rs['sector'].title()} "
-                f"(RS vs sektor {_rs['rs_diff']:+.1f}%, {_rs['label']})")
-        _ara = r.get("ara_arb") or {}
-        if _ara.get("note"):
-            idx_lines.append(f"• {_ara['note']}")
-        else:
-            idx_lines.append("• ARA/ARB: aman")
-        idx_lines.append(
-            f"• Likuiditas: {r.get('liquidity_grade', 'N/A')} "
-            f"(Rp {r.get('avg_turnover', 0)/1e9:.1f}M/hari)")
-        e.add_field(name="📊 Context IDX", value="\n".join(idx_lines), inline=False)
-
-        # ── Position Sizing ──────────────────────────────────────────────
+        # Position Sizing
         if size.get("valid") or size.get("shares", 0) > 0:
-            cap_label = f"Rp {SWING_DEFAULT_CAPITAL/1e6:.0f} jt"
-            e.add_field(name="💼 Sizing (risiko 1%)", value=(
-                f"• Size: **{size['lots']} lot** ({size['shares']:,} lembar) "
-                f"= Rp {size['size_value']/1e6:.1f} jt ({size['size_pct']:.1f}% capital)\n"
-                f"• Worst-case loss: Rp {size['risk_amount']/1e3:,.0f} rb "
-                f"per {cap_label} capital\n"
-                f"• Earliest exit: **T+2** dari entry"),
+            e.add_field(name="💼 Sizing  (risiko 1%)", value=(
+                f"**{size['lots']} lot**  ·  {size['shares']:,} lembar  ·  "
+                f"Rp {size['size_value']/1e6:.1f} jt  ({size['size_pct']:.1f}%)\n"
+                f"Worst-case: Rp {size['risk_amount']/1e3:,.0f} rb  ·  Exit: T+2"),
                 inline=False)
 
     else:
-        # No setup found — fallback ke simple info embed
-        conf = r.get("confluence", 0)
-        conf_label = ("✅ Tinggi" if conf >= 8 else "⚠️ Sedang" if conf >= 5 else "❌ Rendah")
-        rs = r.get("risk_score", 50)
-        rl = r.get("risk_level", "🟡 SEDANG")
+        # No setup — fallback info card
+        conf   = r.get("confluence", 0)
+        rs_val = r.get("risk_score", 50)
         e = discord.Embed(
             title=f"📊 Signal — {r['code']}",
             description=(
-                f"**Harga:** Rp {r['price']:,.0f} ({_chg_icon}{_chg:,.0f} / {_chg_pct:+.2f}%)\n"
-                f"**Sinyal:** {s}  (skor {r['score']:.0f}%)\n"
-                f"**Confluence:** {confluence_bar(conf)}  {conf_label}\n"
-                f"**Risk:** {risk_bar(rs)}  {rl}\n"
-                f"_Tidak ada swing setup yang terdeteksi saat ini._"),
+                f"Rp **{r['price']:,.0f}**  {_chg_icon}{abs(_chg):,.0f}  ({_chg_pct:+.2f}%)\n"
+                f"**{s}**\n"
+                f"Skor {score_bar(r['score'])}  ·  Konfluensi {confluence_bar(conf)}\n"
+                f"Risk {risk_bar(rs_val)}\n"
+                f"*Tidak ada swing setup terdeteksi saat ini*"
+            ),
             color=c, timestamp=datetime.now())
 
-        # Best entry / Watch Level — context-aware
+        # Entry / Watch level
         _sig_upper = s.upper()
         if "BUY" in _sig_upper:
-            _be_name = "🎯 Best Entry"
-            be = r.get("best_entry", r["price"])
+            be        = r.get("best_entry", r["price"])
+            be_hi     = r.get("best_entry_hi", be)
             be_reason = r.get("best_entry_reason", "")
-            sl_pct = abs(r["price"] - r["sl"]) / r["price"] * 100 if r.get("sl") else 0
-            e.add_field(name=_be_name, value=(
-                f"**Rp {be:,.0f}** _{be_reason}_\n"
-                f"SL: Rp {r['sl']:,.0f} (-{sl_pct:.1f}%) | "
-                f"TP1: Rp {r['tp1']:,.0f} | TP2: Rp {r['tp2']:,.0f} | "
-                f"R:R 1:{r['rr']}"),
+            be_str    = f"Rp {be:,.0f} – {be_hi:,.0f}" if be != be_hi else f"Rp {be:,.0f}"
+            sl_pct    = abs(r["price"] - r["sl"]) / r["price"] * 100 if r.get("sl") else 0
+            e.add_field(name="🎯 Entry", value=(
+                f"🔵 **{be_str}**  _{be_reason}_\n"
+                f"🛑 SL: Rp {r['sl']:,.0f}  (-{sl_pct:.1f}%)  "
+                f"TP1: Rp {r['tp1']:,.0f}  TP2: Rp {r['tp2']:,.0f}  R:R 1:{r['rr']}"),
                 inline=False)
         else:
-            # HOLD / SKIP / SELL — tampilkan level support / EMA20 sebagai watch level
-            # Prioritas: support terdekat di bawah harga, lalu EMA20
             _supports = r.get("support", [])
-            _price = r["price"]
-            _ema20 = r.get("ema20", 0)
-            _ns = max([s for s in _supports if s < _price], default=None)
-            if _ns:
-                _watch_level = _ns
-                _watch_reason = f"Support terdekat — tunggu bounce/close di atas sini"
-            elif _ema20 and _ema20 < _price:
-                _watch_level = round(_ema20, 0)
-                _watch_reason = "EMA20 — area pullback untuk potensi entry"
-            else:
-                _watch_level = round(_ema20, 0) if _ema20 else _price
-                _watch_reason = "EMA20"
+            _price    = r["price"]
+            _ema20    = r.get("ema20", 0)
+            _ns       = max([lv for lv in _supports if lv < _price], default=None)
+            _wlv      = _ns or (round(_ema20, 0) if _ema20 else _price)
+            _wreason  = ("Support terdekat" if _ns else "EMA20 — area pullback")
             e.add_field(name="👀 Watch Level", value=(
-                f"**Rp {_watch_level:,.0f}** _{_watch_reason}_\n"
-                f"_Belum ada setup — pantau breakout atau pullback ke level ini_"),
+                f"**Rp {_wlv:,.0f}**  _{_wreason}_\n"
+                f"*Pantau breakout atau bounce di level ini*"),
                 inline=False)
 
-        # Trend profile ringkas (penting kalau setup tidak ketemu)
-        _tp = r.get("trend_profile") or {}
-        _ti = r.get("trendiness") or {}
-        if _tp.get("state") and _tp["state"] != "UNKNOWN":
-            _state_label = _tp.get("label", _tp["state"].replace("_", " ").title())
-            _state_icon = ("🟢" if "UPTREND" in _tp["state"] else
-                           "🔴" if "DOWNTREND" in _tp["state"] else "🟡")
-            _t_score = _ti.get("score", 50)
-            _t_label = _ti.get("label", "MIXED")
-            _t_icon = ("✅" if _t_label == "TRENDY" else
-                       "⚠️" if _t_label == "MIXED" else "❌")
-            e.add_field(name="📈 Trend Profile", value=(
-                f"{_state_icon} {_state_label}  |  "
-                f"{_t_icon} Trendiness {_t_score}/100 ({_t_label})"),
-                inline=False)
+        _ctx = _trend_context_field()
+        if _ctx:
+            e.add_field(name="📈 Trend & Konteks", value=_ctx, inline=False)
 
-        # IDX context ringkas
-        _ff = r.get("foreign_flow_label", "N/A")
-        _rs = r.get("relative_strength") or {}
-        _rs_str = f"{_rs['sector'].title()} {_rs['label']}" if _rs.get("sector") else "N/A"
-        e.add_field(name="📊 IDX Context", value=(
-            f"Arus Dana: {_ff} | Sektor: {_rs_str} | "
-            f"Likuiditas: {r.get('liquidity_grade', 'N/A')}"),
-            inline=False)
-
-    # ── Warnings (selalu tampilkan) ──────────────────────────────────────
+    # ── Warnings ─────────────────────────────────────────────────────────
     if r.get("warnings"):
         e.add_field(name="⚠️ Peringatan",
-                    value="\n".join([f"• {w}" for w in r["warnings"][:6]]),
+                    value="\n".join([f"• {w}" for w in r["warnings"][:4]]),
                     inline=False)
 
-    e.set_footer(text=(
-        f"Orion v2.0.6 • {now} • "
-        f"Klik 🔎 Detail utk breakdown lengkap • "
-        f"⚠️ Edukatif, bukan saran investasi"))
+    e.set_footer(text=f"{now}  ·  🔎 Detail utk breakdown lengkap  ·  Edukatif, bukan saran investasi")
     return e
 
 
 def signal_detail_embed(r):
-    """Verbose indicator breakdown embed (old signal_embed, now under Detail button)."""
-    s=r["signal"]
-    c=(0x00e676 if "STRONG BUY" in s else 0x43aa2a if "BUY" in s
-       else 0xff1744 if "STRONG SELL" in s else 0xd163a7 if "SELL" in s else 0xe8af34)
-    now=datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
+    """Verbose indicator breakdown embed — accessible via 🔎 Detail button."""
+    s   = r["signal"]
+    c   = (0x00e676 if "STRONG BUY" in s else 0x43aa2a if "BUY" in s
+           else 0xff1744 if "STRONG SELL" in s else 0xd163a7 if "SELL" in s else 0xe8af34)
+    now = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
 
-    conf  = r.get("confluence", 0)
-    conf_label = ("✅ Tinggi" if conf >= 8 else "⚠️ Sedang" if conf >= 5 else "❌ Rendah")
-    adx_warn = "\n⚠️ **ADX < 20 — Pasar Sideways, sinyal rawan false!**" if r["adx"] < 20 else ""
-
-    # v1.6: Risk level in title color override
-    rs = r.get("risk_score", 50)
-    rl = r.get("risk_level", "🟡 SEDANG")
-
-    _chg = r.get("price_chg", 0)
+    conf     = r.get("confluence", 0)
+    rs       = r.get("risk_score", 50)
+    rl       = r.get("risk_level", "Sedang")
+    _chg     = r.get("price_chg", 0)
     _chg_pct = r.get("price_chg_pct", 0)
-    _chg_icon = "🟢 +" if _chg > 0 else "🔴 " if _chg < 0 else "⚪ "
-    _ld = r.get("last_date", "")
-    _harga_line = (f"**Harga Close:** Rp {r['price']:,.0f} "
-                   f"({_chg_icon}{_chg:,.0f} / {_chg_pct:+.2f}%)"
-                   f"{f' — {_ld}' if _ld else ''}")
+    _ld      = r.get("last_date", "")
+    _adx_warn = "\n⚠️ **ADX < 20 — sideways, sinyal rawan false!**" if r["adx"] < 20 else ""
 
-    e=discord.Embed(
-        title=f"📊 Full Analysis — {r['code']}",
+    e = discord.Embed(
+        title=f"🔍 Detail Analysis — {r['code']}",
         description=(
-            f"{_harga_line}\n"
-            f"**Sinyal:** {s}\n"
-            f"**Skor TA:** {score_bar(r['score'])}  _({score_label(r['score'])})_\n"
-            f"**Confluence:** {confluence_bar(conf)}  {conf_label}\n"
-            f"**Risk Meter:** {risk_bar(rs)}  {rl}"
-            f"{adx_warn}"),
+            f"Rp **{r['price']:,.0f}**  "
+            f"{'▲ +' if _chg > 0 else '▼ '}{abs(_chg):,.0f}  ({_chg_pct:+.2f}%)"
+            f"{f'  ·  {_ld}' if _ld else ''}\n"
+            f"**{s}**\n"
+            f"Skor {score_bar(r['score'])}\n"
+            f"Konfluensi {confluence_bar(conf)}  ·  Risk {risk_bar(rs)}"
+            f"{_adx_warn}"
+        ),
         color=c, timestamp=datetime.now())
 
-    # Best Entry / Watch Level / Bounce Level — context-aware
-    be    = r.get("best_entry", r["price"])
-    be_hi = r.get("best_entry_hi", be)
+    # Entry / Watch Level
+    be        = r.get("best_entry", r["price"])
+    be_hi     = r.get("best_entry_hi", be)
     be_reason = r.get("best_entry_reason", "")
-    be_diff = round((be - r["price"]) / r["price"] * 100, 1)
-    be_diff_str = f" ({be_diff:+.1f}%)" if be != r["price"] else ""
-    if be != be_hi:
-        be_str = f"**Rp {be:,.0f}** _(limit ideal)_{be_diff_str}  |  maks **Rp {be_hi:,.0f}**"
-    else:
-        be_str = f"**Rp {be:,.0f}**{be_diff_str}"
+    be_diff   = round((be - r["price"]) / r["price"] * 100, 1)
+    be_str    = (f"**Rp {be:,.0f}** – **{be_hi:,.0f}**" if be != be_hi
+                 else f"**Rp {be:,.0f}**") + (f"  ({be_diff:+.1f}%)" if be != r["price"] else "")
     _sig_upper = s.upper()
     if "BUY" in _sig_upper:
-        _be_name = "🎯 Entry Ideal"
-        _be_value = f"{be_str}\n_{be_reason}_"
+        e.add_field(name="🎯 Entry", value=f"{be_str}\n_{be_reason}_", inline=False)
     elif "SELL" in _sig_upper:
-        _be_name = "⚠️ Bounce Level (Hindari Entry Long)"
-        _be_value = (f"**Rp {be:,.0f}**{be_diff_str}\n"
-                     f"_Tunggu bounce ke level ini sebelum exit posisi long — "
-                     f"bukan sinyal entry baru._\n_{be_reason}_")
-    else:  # NETRAL / SKIP — belum actionable, hanya watch level
-        _be_name = "👀 Watch Level"
-        _be_value = (f"{be_str}\n"
-                     f"_Belum ada sinyal entry — pantau jika harga sentuh level ini "
-                     f"untuk konfirmasi ulang._\n_{be_reason}_")
-    e.add_field(name=_be_name, value=_be_value, inline=False)
+        e.add_field(name="⚠️ Bounce Level", value=f"{be_str}\n_{be_reason}_", inline=False)
+    else:
+        e.add_field(name="👀 Watch Level", value=f"{be_str}\n_{be_reason}_\n*Pantau konfirmasi sebelum entry*", inline=False)
 
-    def ea(p,e_): return "▲" if p>e_ else "▼"
-    e.add_field(name="📐 EMA Swing Stack", value=(
-        f"EMA20 **{r['ema20']:,.0f}** {ea(r['price'],r['ema20'])}  "
-        f"EMA50 **{r['ema50']:,.0f}** {ea(r['price'],r['ema50'])}\n"
-        f"EMA100 **{r['ema100']:,.0f}** {ea(r['price'],r['ema100'])}  "
-        f"EMA200 **{r['ema200']:,.0f}** {ea(r['price'],r['ema200'])}\n"
-        f"{'🟢 EMA20>50 (Golden)' if r['golden20_50'] else '🔴 EMA20<50 (Death)'} | "
-        f"{r['ema_bull']}/4 EMA bullish | "
-        f"{'✅ Di atas EMA200' if r['above_ema200'] else '⚠️ Di bawah EMA200'}"),
-        inline=False)
+    # EMA Stack + Momentum (inline pair)
+    def _a(p, v): return "▲" if p > v else "▼"
+    e.add_field(name="📐 EMA Stack", value=(
+        f"20  **{r['ema20']:,.0f}** {_a(r['price'],r['ema20'])}  "
+        f"50  **{r['ema50']:,.0f}** {_a(r['price'],r['ema50'])}\n"
+        f"100 **{r['ema100']:,.0f}** {_a(r['price'],r['ema100'])}  "
+        f"200 **{r['ema200']:,.0f}** {_a(r['price'],r['ema200'])}\n"
+        f"{'🟢 Golden (20>50)' if r['golden20_50'] else '🔴 Death (20<50)'}  ·  "
+        f"{r['ema_bull']}/4 bull  ·  "
+        f"{'✅ >EMA200' if r['above_ema200'] else '⚠️ <EMA200'}"
+    ), inline=True)
 
-    _rsi_v = r['rsi']
-    _rsi_lbl = ("⚠️ Overbought" if _rsi_v > 70
-                else "✅ Oversold" if _rsi_v < 30
-                else "Netral")
+    _rsi_lbl = "⚠️ OB" if r['rsi'] > 70 else "✅ OS" if r['rsi'] < 30 else ""
     e.add_field(name="⚡ Momentum", value=(
-        f"• RSI(14): **{_rsi_v}** ({_rsi_lbl})\n"
-        f"• StochRSI K/D: **{r['srsi_k']}/{r['srsi_d']}** "
+        f"RSI  **{r['rsi']}** {_rsi_lbl}\n"
+        f"StochRSI K/D  **{r['srsi_k']}/{r['srsi_d']}** "
         f"{'🟢' if r['srsi_k']<20 else '🔴' if r['srsi_k']>80 else ''}\n"
-        f"• MACD: **{r['macd']:+.2f}** | Hist: **{r['macd_hist']:+.2f}** "
+        f"MACD  **{r['macd']:+.2f}**  Hist **{r['macd_hist']:+.2f}** "
         f"{'📈' if r['macd_hist']>0 else '📉'}\n"
-        f"• MFI: **{r['mfi']}** | CMF: **{r['cmf']:+.3f}**"), inline=True)
+        f"MFI  **{r['mfi']}**  CMF  **{r['cmf']:+.3f}**"
+    ), inline=True)
 
-    # +DI vs -DI: arah dominan berdasarkan mana yang lebih besar
-    _pdi = r['pdi']; _ndi = r['ndi']
-    _di_arrow = "🟢 bull dominan" if _pdi > _ndi else "🔴 bear dominan" if _ndi > _pdi else "⚪ seimbang"
-    # ATR percentile → kategori volatilitas (hindari ambiguitas "P75 = 75%")
-    _atrp = r.get('atr_pctile', 50)
-    _atr_cat = ("🔥 Tinggi" if _atrp >= 70
-                else "📊 Normal" if _atrp >= 30
-                else "💤 Rendah")
-    # BB pos → interpretasi posisi relatif terhadap band
-    _bbp = r['bb_pos']
-    _bb_lbl = ("⚠️ dekat upper band" if _bbp >= 80
-               else "✅ dekat lower band" if _bbp <= 20
-               else "di tengah band")
-    e.add_field(name="📉 Volatilitas & Trend", value=(
-        f"• ADX: **{r['adx']}** {'🟢 Kuat' if r['adx']>25 else '🟡 Sedang' if r['adx']>18 else '🔴 Lemah'}\n"
-        f"• +DI (bull): **{_pdi:.1f}** | -DI (bear): **{_ndi:.1f}**  → {_di_arrow}\n"
-        f"• ATR(14): **{r['atr']:,.0f}** — volatilitas {_atr_cat} (P{_atrp:.0f})\n"
-        f"• BB pos: **{_bbp}%** ({_bb_lbl}) | Width: {r.get('bb_width', 0):.1f}% ({r.get('vol_regime', 'N/A')})"),
-        inline=True)
+    # Volatility + Trend (inline pair)
+    _pdi    = r['pdi']; _ndi = r['ndi']
+    _atrp   = r.get('atr_pctile', 50)
+    _atr_cat = "🔥 Tinggi" if _atrp >= 70 else "📊 Normal" if _atrp >= 30 else "💤 Rendah"
+    _bbp    = r['bb_pos']
+    _bb_lbl = "dekat upper ⚠️" if _bbp >= 80 else "dekat lower ✅" if _bbp <= 20 else "tengah"
+    _di_lbl = "🟢 bull dom." if _pdi > _ndi else "🔴 bear dom." if _ndi > _pdi else "⚪ seimbang"
+    e.add_field(name="📉 Volatilitas & ADX", value=(
+        f"ADX  **{r['adx']}** {'🟢' if r['adx']>25 else '🟡' if r['adx']>18 else '🔴'}\n"
+        f"+DI /**-DI  {_pdi:.1f}/{_ndi:.1f}**  {_di_lbl}\n"
+        f"ATR  **{r['atr']:,.0f}**  {_atr_cat} (P{_atrp:.0f})\n"
+        f"BB pos  **{_bbp}%** {_bb_lbl}  ·  Width {r.get('bb_width',0):.1f}% ({r.get('vol_regime','N/A')})"
+    ), inline=True)
 
     ichi = r.get("ichi") or {}
-    ichi_status = ("☁️ Di atas Cloud 🟢" if ichi.get("above_cloud") else
-                   "☁️ Di dalam Cloud 🟡" if ichi.get("in_cloud") else
-                   "☁️ Di bawah Cloud 🔴" if ichi.get("above_cloud") is False else "N/A")
-    e.add_field(name="🔮 Supertrend / PSAR / Ichimoku", value=(
-        f"• Supertrend: {'🟢 BULL' if r['st_bull'] else '🔴 BEAR'} ({r['st_line']:,.0f})\n"
-        f"• PSAR: {'🟢 Bull' if r['psar_bull'] else '🔴 Bear'} ({r['psar']:,.0f})\n"
-        f"• Ichimoku: {ichi_status}\n"
-        f"  Tenkan: **{ichi.get('tenkan','N/A'):,}** | Kijun: **{ichi.get('kijun','N/A'):,}**"),
-        inline=False)
+    ichi_status = ("Di atas Cloud 🟢" if ichi.get("above_cloud") else
+                   "Di dalam Cloud 🟡" if ichi.get("in_cloud") else
+                   "Di bawah Cloud 🔴" if ichi.get("above_cloud") is False else "N/A")
+    e.add_field(name="🔮 ST / PSAR / Ichi", value=(
+        f"ST  {'🟢 BULL' if r['st_bull'] else '🔴 BEAR'}  Rp {r['st_line']:,.0f}\n"
+        f"PSAR  {'🟢 Bull' if r['psar_bull'] else '🔴 Bear'}  Rp {r['psar']:,.0f}\n"
+        f"Ichi  {ichi_status}\n"
+        f"Tenkan **{ichi.get('tenkan','N/A')}**  Kijun **{ichi.get('kijun','N/A')}**"
+    ), inline=True)
 
     # Pivot Points
-    _pvt = r.get("pivot") or {}
-    _dp = _pvt.get("daily") or {}
-    _wp = _pvt.get("weekly")
-    _pzone = _pvt.get("zone", "N/A")
+    _pvt  = r.get("pivot") or {}
+    _dp   = _pvt.get("daily") or {}
+    _wp   = _pvt.get("weekly")
     if _dp:
-        _pvt_lines = [
-            f"**Posisi harga saat ini:** {_pzone}",
-            f"**Daily:**  R3 {_dp['r3']:,.0f} | R2 {_dp['r2']:,.0f} | R1 {_dp['r1']:,.0f} | **PP {_dp['pp']:,.0f}** | S1 {_dp['s1']:,.0f} | S2 {_dp['s2']:,.0f} | S3 {_dp['s3']:,.0f}",
-        ]
+        _pzone = _pvt.get("zone", "N/A")
+        pvt_val = (
+            f"`{_pzone}`\n"
+            f"**Daily** R1 {_dp['r1']:,.0f}  PP **{_dp['pp']:,.0f}**  S1 {_dp['s1']:,.0f}\n"
+            f"R2 {_dp['r2']:,.0f}  R3 {_dp['r3']:,.0f}  S2 {_dp['s2']:,.0f}  S3 {_dp['s3']:,.0f}"
+        )
         if _wp:
-            _pvt_lines.append(
-                f"**Weekly:** R2 {_wp['r2']:,.0f} | R1 {_wp['r1']:,.0f} | **PP {_wp['pp']:,.0f}** | S1 {_wp['s1']:,.0f} | S2 {_wp['s2']:,.0f}"
-            )
-        e.add_field(name="📍 Pivot Points", value="\n".join(_pvt_lines), inline=False)
+            pvt_val += f"\n**Weekly** R1 {_wp['r1']:,.0f}  PP **{_wp['pp']:,.0f}**  S1 {_wp['s1']:,.0f}"
+        e.add_field(name="📍 Pivot Points", value=pvt_val, inline=False)
 
-    vl="🔥 Tinggi!" if r['vol_ratio']>1.5 else "📉 Rendah" if r['vol_ratio']<0.7 else "📊 Normal"
-    e.add_field(name="📊 Volume & Likuiditas", value=(
-        f"• Volume: {vl} ({r['vol_ratio']}x rata-20)\n"
-        f"• OBV trend: **{r['obv_trend']}** {'✅' if r['obv_confirm'] else '⚠️'}\n"
-        f"• Likuiditas: {r.get('liquidity_grade', 'N/A')} "
-        f"(avg Rp {r.get('avg_turnover', 0)/1e9:.1f}M/hari)"),
-        inline=True)
+    # Volume + Money Flow (inline pair)
+    vl = "🔥 Tinggi" if r['vol_ratio']>1.5 else "📉 Rendah" if r['vol_ratio']<0.7 else "📊 Normal"
+    e.add_field(name="📊 Volume", value=(
+        f"{vl}  **{r['vol_ratio']}x** rata-20\n"
+        f"OBV  **{r['obv_trend']}** {'✅' if r['obv_confirm'] else '⚠️'}\n"
+        f"Likuiditas  {r.get('liquidity_grade','N/A')}  (Rp {r.get('avg_turnover',0)/1e9:.1f}M/hari)"
+    ), inline=True)
 
-    # Estimasi Arus Dana (Net Foreign/Institutional proxy)
-    _mf1 = r.get("mf_1d", 0); _mf5 = r.get("mf_5d", 0); _mf20 = r.get("mf_20d", 0)
-    _mfs = r.get("mf_streak", 0)
-    _ic1 = "🟢" if _mf1 > 0 else "🔴" if _mf1 < 0 else "⚪"
-    _ic5 = "🟢" if _mf5 > 0 else "🔴" if _mf5 < 0 else "⚪"
-    _ic20 = "🟢" if _mf20 > 0 else "🔴" if _mf20 < 0 else "⚪"
-    _streak_lbl = (f"**{abs(_mfs)} hari** net {'inflow 📈' if _mfs > 0 else 'outflow 📉'}"
-                   if _mfs != 0 else "Netral")
-    # Status akumulasi/distribusi
-    if _mf5 > 0 and _mf20 > 0:
-        _flow_status = "✅ **Akumulasi** (smart money masuk)"
-    elif _mf5 < 0 and _mf20 < 0:
-        _flow_status = "⚠️ **Distribusi** (smart money keluar)"
-    elif _mf5 > 0 and _mf20 < 0:
-        _flow_status = "🔄 **Reversal Inflow** (mulai masuk)"
-    elif _mf5 < 0 and _mf20 > 0:
-        _flow_status = "🔄 **Reversal Outflow** (mulai keluar)"
-    else:
-        _flow_status = "⚪ Netral"
-    e.add_field(name="💰 Estimasi Arus Dana", value=(
-        f"• Hari ini: {_ic1} Rp {_fmt_rupiah_short(_mf1)}\n"
-        f"• 5 Hari: {_ic5} Rp {_fmt_rupiah_short(_mf5)}\n"
-        f"• 20 Hari: {_ic20} Rp {_fmt_rupiah_short(_mf20)}\n"
-        f"• Streak: {_streak_lbl}\n"
-        f"• {_flow_status}\n"
-        f"_Estimasi Akumulasi/Distribusi dari volume × perubahan harga._\n"
-        f"_Positif = uang masuk, Negatif = uang keluar._"),
-        inline=True)
+    _mf1  = r.get("mf_1d", 0); _mf5 = r.get("mf_5d", 0); _mf20 = r.get("mf_20d", 0)
+    _mfs  = r.get("mf_streak", 0)
+    _flow = ("✅ Akumulasi" if _mf5 > 0 and _mf20 > 0 else
+             "⚠️ Distribusi" if _mf5 < 0 and _mf20 < 0 else
+             "🔄 Reversal In" if _mf5 > 0 else
+             "🔄 Reversal Out" if _mf5 < 0 else "⚪ Netral")
+    _ic   = lambda v: "🟢" if v > 0 else "🔴" if v < 0 else "⚪"
+    e.add_field(name="💰 Arus Dana", value=(
+        f"1D  {_ic(_mf1)} {_fmt_rupiah_short(_mf1)}  "
+        f"5D  {_ic(_mf5)} {_fmt_rupiah_short(_mf5)}  "
+        f"20D {_ic(_mf20)} {_fmt_rupiah_short(_mf20)}\n"
+        f"{_flow}  ·  Streak {abs(_mfs)}d {'📈' if _mfs>0 else '📉' if _mfs<0 else ''}"
+    ), inline=True)
 
-    sl_m = r.get("sl_method", "ATR")
-    tp3_line = f"• TP3 (Resist): **Rp {r['tp3']:,.0f}**\n" if r.get('tp3') else ''
-    e.add_field(name="🎯 Target & Smart SL", value=(
-        f"• TP1: **Rp {r['tp1']:,.0f}** (+{round((r['tp1']-r['price'])/r['price']*100,1)}%)\n"
-        f"• TP2: **Rp {r['tp2']:,.0f}** (+{round((r['tp2']-r['price'])/r['price']*100,1)}%)\n"
-        f"{tp3_line}"
-        f"• Stop Loss: **Rp {r['sl']:,.0f}** (-{round((r['price']-r['sl'])/r['price']*100,1)}%) "
-        f"[{sl_m}]\n"
-        f"• Risk:Reward = **1 : {r['rr']}**"), inline=True)
+    # Target + Trailing SL (inline pair)
+    sl_m    = r.get("sl_method", "ATR")
+    tp3_str = f"  TP3  **{r['tp3']:,.0f}**" if r.get("tp3") else ""
+    e.add_field(name="🎯 Target", value=(
+        f"TP1  **{r['tp1']:,.0f}**  (+{round((r['tp1']-r['price'])/r['price']*100,1)}%)\n"
+        f"TP2  **{r['tp2']:,.0f}**  (+{round((r['tp2']-r['price'])/r['price']*100,1)}%)"
+        f"{tp3_str}\n"
+        f"SL   **{r['sl']:,.0f}**  (-{round((r['price']-r['sl'])/r['price']*100,1)}%)  [{sl_m}]\n"
+        f"R:R  **1 : {r['rr']}**"
+    ), inline=True)
+    e.add_field(name="🛡️ Trailing SL", value=(
+        f"Konservatif  **{r['trail_konservatif']:,.0f}**\n"
+        f"Normal       **{r['trail_normal']:,.0f}**\n"
+        f"Agresif      **{r['trail_agresif']:,.0f}**"
+    ), inline=True)
 
-    e.add_field(name="🛡 Trailing Stop (ATR-based)", value=(
-        f"• Konservatif (2×ATR): **Rp {r['trail_konservatif']:,.0f}**\n"
-        f"• Normal (1.5×ATR):    **Rp {r['trail_normal']:,.0f}**\n"
-        f"• Agresif (1×ATR):     **Rp {r['trail_agresif']:,.0f}**\n"
-        f"_Geser ke atas mengikuti harga untuk lock profit_"), inline=False)
-
-    # v1.6: MTF Quick Summary
+    # MTF Quick Check
     mtf_data = r.get("mtf_data", {})
     if mtf_data:
         mtf_lines = []
         for tf, d in mtf_data.items():
             tf_icon = "🟢" if d["bull"] >= 2 else "🔴" if d["bull"] == 0 else "🟡"
-            mtf_lines.append(f"{tf_icon} {tf}: {d['bull']}/3 bull | RSI {d['rsi']} | MACD {'📈' if d['macd_pos'] else '📉'}")
-        mtf_bonus = r.get("mtf_penalty", 0)
+            mtf_lines.append(f"{tf_icon} **{tf}**  {d['bull']}/3 bull  RSI {d['rsi']}  {'📈' if d['macd_pos'] else '📉'}")
+        mtf_bonus  = r.get("mtf_penalty", 0)
         mtf_status = "✅ Selaras" if mtf_bonus > 0 else "⚠️ Berlawanan" if mtf_bonus < 0 else "🟡 Netral"
-        mtf_lines.append(f"**MTF Alignment: {mtf_status}** (adj: {mtf_bonus:+.2f})")
-        e.add_field(name="🕐 MTF Quick Check", value="\n".join(mtf_lines), inline=False)
+        mtf_lines.append(f"Alignment: **{mtf_status}**  (adj {mtf_bonus:+.2f})")
+        e.add_field(name="🕐 MTF", value="\n".join(mtf_lines), inline=False)
 
-    # v1.6: Confirmation candle
+    # Candle + Divergence (combined if small)
     candle_lines = []
-    if r.get('candle_confirm_label'):
-        candle_lines.append(f"• {r['candle_confirm_label']}")
-    if r.get('candles'):
-        candle_lines.extend([f"• {cp}" for cp in r['candles'][:3]])
+    if r.get("candle_confirm_label"):
+        candle_lines.append(r["candle_confirm_label"])
+    if r.get("candles"):
+        candle_lines.extend(r["candles"][:2])
+    if r.get("divergence"):
+        candle_lines.append(f"⚡ {r['divergence']}")
     if candle_lines:
-        e.add_field(name="🕯 Konfirmasi Candle", value="\n".join(candle_lines), inline=False)
+        e.add_field(name="🕯️ Candle & Divergence", value="\n".join(f"• {l}" for l in candle_lines), inline=False)
 
-    if r['divergence']:
-        e.add_field(name="⚡ RSI Divergence", value=r['divergence'], inline=False)
-
-    # v1.6: Risk Factors detail
+    # Risk Factors
     risk_factors = r.get("risk_factors", [])
     if risk_factors:
-        e.add_field(name=f"🚨 Faktor Risiko ({rs}/100 — {rl})",
-            value="\n".join([f"• {rf}" for rf in risk_factors[:6]]),
-            inline=False)
+        e.add_field(name=f"🚨 Faktor Risiko  {rl}  ({rs}/100)",
+                    value="\n".join(f"• {rf}" for rf in risk_factors[:5]), inline=False)
 
-    if r.get('warnings'):
+    if r.get("warnings"):
         e.add_field(name="⚠️ Peringatan",
-            value="\n".join([f"• {w}" for w in r['warnings']]),
-            inline=False)
+                    value="\n".join(f"• {w}" for w in r["warnings"][:4]), inline=False)
 
-    # Confluence checklist — supaya skor X/12 transparan, user tahu apa yg dicek
+    # Confluence checklist
     _cb = r.get("confluence_breakdown") or []
     if _cb:
         _cb_lines = [f"{'✅' if passed else '❌'} {label}" for label, passed in _cb]
-        e.add_field(name=f"📋 Confluence Checklist ({conf}/12)",
-            value="\n".join(_cb_lines), inline=False)
+        e.add_field(name=f"📋 Confluence  {conf}/12",
+                    value="\n".join(_cb_lines), inline=False)
 
-    e.set_footer(text=f"Orion v2.0.6 • {now} • {random.choice(TIPS)}")
+    e.set_footer(text=f"{now}  ·  {random.choice(TIPS)}")
     return e
 
 def sr_embed(r):
-    now=datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
-    e=discord.Embed(title=f"📐 Support & Resistance — {r['code']}",
-        description=f"**Harga:** Rp {r['price']:,.0f}\n**Zona:** {r['zona']}\n**Posisi:** {r['price_pct']}% dari titik terendah",
+    now = datetime.now(WIB).strftime("%d %b %Y %H:%M WIB")
+    e   = discord.Embed(
+        title=f"📐 S/R — {r['code']}",
+        description=(
+            f"Rp **{r['price']:,.0f}**  ·  {r['zona']}\n"
+            f"Posisi **{r['price_pct']}%** dari 52W Low"
+        ),
         color=0x4f98a3, timestamp=datetime.now())
-    if r['resist']:
-        e.add_field(name="🔴 Resistance",
-            value="\n".join([f"🔴 Rp {rv:,.0f}  _(+{round((rv-r['price'])/r['price']*100,2)}%)_"
-                             +(" ← **TERDEKAT**" if rv==r['nr'] else "") for rv in r['resist']]),
-            inline=False)
-    if r['support']:
-        e.add_field(name="🟢 Support",
-            value="\n".join([f"🟢 Rp {sv:,.0f}  _(-{round((r['price']-sv)/r['price']*100,2)}%)_"
-                             +(" ← **TERDEKAT**" if sv==r['ns'] else "") for sv in r['support']]),
-            inline=False)
-    rng=r['h52']-r['l52']; rp=round((r['price']-r['l52'])/rng*100,1) if rng else 0
-    bf=int(rp/10); bar="█"*bf+"░"*(10-bf)
-    e.add_field(name="📅 52-Week Range",
-        value=f"Low: **Rp {r['l52']:,.0f}** [{bar}] High: **Rp {r['h52']:,.0f}**\nPosisi: **{rp}%** dari 52W Low",
-        inline=False)
-    e.set_footer(text=f"Orion v2.0.6 • {now} • ⚠️ Edukatif")
+
+    if r["resist"]:
+        e.add_field(name="🔴 Resistance", inline=True, value="\n".join(
+            f"**{rv:,.0f}**  (+{round((rv-r['price'])/r['price']*100,1)}%)"
+            + (" ◄" if rv == r["nr"] else "")
+            for rv in r["resist"]))
+    if r["support"]:
+        e.add_field(name="🟢 Support", inline=True, value="\n".join(
+            f"**{sv:,.0f}**  (-{round((r['price']-sv)/r['price']*100,1)}%)"
+            + (" ◄" if sv == r["ns"] else "")
+            for sv in r["support"]))
+
+    rng = r["h52"] - r["l52"]
+    rp  = round((r["price"] - r["l52"]) / rng * 100, 1) if rng else 0
+    e.add_field(name="📅 52-Week Range", inline=False,
+                value=f"**{r['l52']:,.0f}** `{_bar(rp)}` **{r['h52']:,.0f}**  ·  {rp}% dari Low")
+    e.set_footer(text=f"{now}  ·  Edukatif")
     return e
 
 
@@ -2377,16 +2269,14 @@ def fundamental_embed(r, fa):
     d = fa["details"]
     e.add_field(name="🎯 Skor Fundamental",
         value=(
-            f"{score_bar(fa['score'])}\n\n"
-            f"📊 Valuasi:    {d['valuation']}/30\n"
-            f"📈 Profit:     {d['profitability']}/25\n"
-            f"🏦 Kesehatan:  {d['health']}/25\n"
-            f"🚀 Growth:     {d['growth']}/20"
+            f"{score_bar(fa['score'])}\n"
+            f"Valuasi   {d['valuation']}/30  ·  Profit  {d['profitability']}/25\n"
+            f"Kesehatan {d['health']}/25  ·  Growth  {d['growth']}/20"
         ), inline=True)
     e.add_field(name="📝 Kesimpulan",
         value=fa["verdict"], inline=True)
 
-    e.set_footer(text=f"Orion v2.0.6 • {now} • ⚠️ Bukan rekomendasi investasi. DYOR!")
+    e.set_footer(text=f"{now}  ·  Bukan rekomendasi investasi. DYOR!")
     return e
 
 async def build_weekly_brief():
@@ -6572,7 +6462,10 @@ async def on_command_error(ctx, error):
     elif isinstance(error, commands.CommandNotFound):
         await ctx.send("❓ Perintah tidak dikenal. Ketik `!help`")
     else:
-        print(f"[ERR] {error}")
+        import traceback
+        tb = traceback.format_exception(type(error), error, error.__traceback__)
+        print(f"[ERR] {''.join(tb)}")
+        await ctx.send(f"❌ Error: `{type(error).__name__}: {str(error)[:200]}`")
 
 if __name__=="__main__":
     if not DISCORD_TOKEN:

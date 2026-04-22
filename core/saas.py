@@ -24,6 +24,7 @@ PLAN_FEATURES = {
         "fascan":       False,
         "backtest":     False,
         "broadcast":    False,
+        "kalkulator":   False,
         "edu":          True,   # gratis — hook untuk convert
     },
     "starter": {
@@ -36,6 +37,7 @@ PLAN_FEATURES = {
         "fascan":       True,
         "backtest":     False,
         "broadcast":    False,
+        "kalkulator":   True,
         "edu":          True,
     },
     "pro": {
@@ -48,6 +50,7 @@ PLAN_FEATURES = {
         "fascan":       True,
         "backtest":     True,
         "broadcast":    True,
+        "kalkulator":   True,
         "edu":          True,
     },
 }
@@ -283,6 +286,10 @@ def can_use_sizing(user_id: int) -> bool:
 
 def can_use_fascan(user_id: int) -> bool:
     return PLAN_FEATURES[get_effective_plan(user_id)]["fascan"]
+
+
+def can_use_kalkulator(user_id: int) -> bool:
+    return PLAN_FEATURES[get_effective_plan(user_id)]["kalkulator"]
 
 
 def can_receive_broadcast(user_id: int) -> bool:

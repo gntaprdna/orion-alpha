@@ -109,11 +109,13 @@ async def cmd_edu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = context.args
 
     if not args:
-        # Tampilkan daftar topik
         await update.message.reply_text(
             _format_topic_list(),
             parse_mode=ParseMode.MARKDOWN_V2,
             disable_web_page_preview=True,
+            reply_markup=InlineKeyboardMarkup([[
+                InlineKeyboardButton("📖 Help", callback_data="help:news"),
+            ]]),
         )
         return
 
@@ -128,16 +130,20 @@ async def cmd_edu(update: Update, context: ContextTypes.DEFAULT_TYPE):
             options = ", ".join(f"`{m}`" for m in matches[:5])
             await update.message.reply_text(
                 f"❓ Topik *{esc(topic_key)}* tidak ditemukan\\.\n"
-                f"Maksud kamu: {options}?\n\n"
-                "Ketik `/edu` untuk daftar lengkap\\.",
+                f"Maksud kamu: {options}?",
                 parse_mode=ParseMode.MARKDOWN_V2,
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("📚 Daftar Topik", callback_data="edu:list"),
+                ]]),
             )
             return
         else:
             await update.message.reply_text(
-                f"❓ Topik *{esc(topic_key)}* tidak ditemukan\\.\n"
-                "Ketik `/edu` untuk daftar semua topik\\.",
+                f"❓ Topik *{esc(topic_key)}* tidak ditemukan\\.",
                 parse_mode=ParseMode.MARKDOWN_V2,
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("📚 Daftar Topik", callback_data="edu:list"),
+                ]]),
             )
             return
 
@@ -165,6 +171,9 @@ async def callback_edu(update: Update, context: ContextTypes.DEFAULT_TYPE):
             _format_topic_list(),
             parse_mode=ParseMode.MARKDOWN_V2,
             disable_web_page_preview=True,
+            reply_markup=InlineKeyboardMarkup([[
+                InlineKeyboardButton("📖 Help", callback_data="help:news"),
+            ]]),
         )
         return
 

@@ -3,12 +3,37 @@
 Fungsi pengambil data mentah dari sumber eksternal.
 Dipakai oleh: indicators, signal, swing, fundamental, charts, journal.
 """
+import logging
+import time
 import yfinance as yf
 import pandas as pd
 import numpy as np
 import feedparser
 from datetime import datetime, timedelta
 from core.config import WIB, ALL_IDX_STOCKS
+
+logger = logging.getLogger(__name__)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# RESILIENCE — retry + backoff untuk yfinance calls
+# ═══════════════════════════════════════════════════════════════════════════════
+def _yf_retry(fn, *args, attempts: int = 3, backoff: float = 0.6, **kwargs):
+    """Jalankan fn dengan retry + exponential backoff.
+    Retry hanya pada exception (bukan empty result). Total wait ≤ ~2.4s."""
+    last_err = None
+    for i in range(attempts):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:
+            last_err = e
+            if i < attempts - 1:
+                wait = backoff * (2 ** i)
+                logger.warning(f"[yf-retry] {fn.__name__} attempt {i+1}/{attempts} gagal: {e}; retry in {wait:.1f}s")
+                time.sleep(wait)
+    logger.error(f"[yf-retry] {getattr(fn, '__name__', fn)} exhausted after {attempts}: {last_err}")
+    raise last_err
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # DATA FETCHER
@@ -41,19 +66,20 @@ def get_df(code, period="1y", interval="1d"):
         # yfinance tidak support "3y", convert ke start date
         if period == "3y":
             start = (datetime.now() - timedelta(days=3*365)).strftime("%Y-%m-%d")
-            df = yf.download(ticker, start=start,
-                             interval=interval, progress=False, auto_adjust=True,
-                             multi_level_index=False)
+            df = _yf_retry(yf.download, ticker, start=start,
+                           interval=interval, progress=False, auto_adjust=True,
+                           multi_level_index=False)
         else:
-            df = yf.download(ticker, period=period,
-                             interval=interval, progress=False, auto_adjust=True,
-                             multi_level_index=False)
-        if df.empty: return None
+            df = _yf_retry(yf.download, ticker, period=period,
+                           interval=interval, progress=False, auto_adjust=True,
+                           multi_level_index=False)
+        if df is None or df.empty: return None
         df = _flatten_yf(df)
         df.dropna(inplace=True)
         return df
     except Exception as e:
-        print(f"[ERR] {code}: {e}"); return None
+        logger.error(f"[get_df] {code}: {e}")
+        return None
 
 def get_price(code):
     ticker = "^JKSE" if code.upper() in ("IHSG","^JKSE") else f"{code.upper()}.JK"
@@ -63,7 +89,7 @@ def get_price(code):
         # Gabungkan keduanya agar dapat prev_close (dari 5d) + harga terbaru (dari 1d)
         frames = []
         for p in ["5d", "1d"]:
-            h = t.history(period=p, interval="1d")
+            h = _yf_retry(t.history, period=p, interval="1d")
             if not h.empty:
                 h = _flatten_yf(h)
                 h = h.dropna(subset=["Close"])
@@ -78,20 +104,45 @@ def get_price(code):
         vol_val = _safe_float(h["Volume"].iloc[-1]) if "Volume" in h.columns else 0
         return {"code":code.upper(),"price":c0,"prev":c1,"change":chg,
                 "pct":chg/c1*100 if c1 else 0,"volume":int(vol_val)}
-    except: return None
+    except Exception as e:
+        logger.error(f"[get_price] {code}: {e}")
+        return None
 
 def get_macro():
-    """Ambil data makro: IHSG, USD/IDR, Gold, Oil, CPO"""
+    """Ambil data makro: IHSG, USD/IDR, Gold, Oil"""
     data = {}
-    tickers = {"IHSG":"^JKSE","USDIDR":"USDIDR=X","GOLD":"GC=F","OIL":"BZ=F"}
-    for k,t in tickers.items():
+    tickers = {"IHSG": "^JKSE", "USDIDR": "USDIDR=X", "GOLD": "GC=F", "OIL": "BZ=F"}
+    for k, t in tickers.items():
         try:
-            h=yf.Ticker(t).history(period="2d",interval="1d")
-            if h.empty: data[k]=None; continue
-            h=_flatten_yf(h)
-            c0=_safe_float(h["Close"].iloc[-1]); c1=_safe_float(h["Close"].iloc[-2]) if len(h)>1 else c0
-            data[k]={"price":c0,"pct":(c0-c1)/c1*100 if c1 else 0,"change":c0-c1}
-        except: data[k]=None
+            ticker_obj = yf.Ticker(t)
+
+            # Coba ambil harga real-time via fast_info dulu
+            fi = ticker_obj.fast_info
+            current = _safe_float(getattr(fi, "last_price", None))
+            prev    = _safe_float(getattr(fi, "previous_close", None))
+
+            # Fallback ke history kalau fast_info kosong
+            if not current:
+                h = _yf_retry(ticker_obj.history, period="5d", interval="1d")
+                if h.empty:
+                    data[k] = None
+                    continue
+                h = _flatten_yf(h)
+                h = h.dropna(subset=["Close"])
+                current = _safe_float(h["Close"].iloc[-1])
+                prev    = _safe_float(h["Close"].iloc[-2]) if len(h) > 1 else current
+
+            if not prev:
+                prev = current
+
+            data[k] = {
+                "price":  current,
+                "pct":    (current - prev) / prev * 100 if prev else 0,
+                "change": current - prev,
+            }
+        except Exception as e:
+            print(f"[MACRO] {k}: {e}")
+            data[k] = None
     return data
 
 # ── RSS Feed Sources ──────────────────────────────────────────────────────────
@@ -238,11 +289,11 @@ def idx_prefilter_bullish_volume(stock_list=None, period="3mo", vol_min=1.3):
     codes = stock_list or ALL_IDX_STOCKS
     jk_tickers = [f"{c}.JK" for c in codes]
     try:
-        df = yf.download(jk_tickers, period=period, interval="1d",
-                         progress=False, auto_adjust=True,
-                         group_by="ticker", threads=True)
+        df = _yf_retry(yf.download, jk_tickers, period=period, interval="1d",
+                       progress=False, auto_adjust=True,
+                       group_by="ticker", threads=True, attempts=2)
     except Exception as e:
-        print(f"[IDX_PREFILTER] Download error: {e}")
+        logger.error(f"[IDX_PREFILTER] Download error after retry: {e}")
         return []
 
     hits = []

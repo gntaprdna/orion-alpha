@@ -36,6 +36,7 @@ class TTLCache:
         self._maxsize = maxsize
         self._ttl     = ttl
         self._lock    = threading.Lock()
+        self._hits    = 0
 
     def get(self, key):
         with self._lock:
@@ -56,9 +57,9 @@ class TTLCache:
                 expired = [k for k, (_, exp) in self._store.items() if now > exp]
                 for k in expired:
                     del self._store[k]
-                # Kalau masih penuh, hapus entry terlama
+                # Kalau masih penuh, hapus entry yang paling cepat expire (LRU approx)
                 if len(self._store) >= self._maxsize:
-                    oldest = next(iter(self._store))
+                    oldest = min(self._store, key=lambda k: self._store[k][1])
                     del self._store[oldest]
             self._store[key] = (value, time.monotonic() + self._ttl)
 

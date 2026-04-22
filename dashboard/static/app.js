@@ -2,6 +2,14 @@
    Orion Dashboard — Refactored UI/UX
    ══════════════════════════════════════════════════════════════════════════════ */
 
+// ── Theme ─────────────────────────────────────────────────────────────────────
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = (html.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('orion-theme', next);
+}
+
 // ── State ────────────────────────────────────────────────────────────────────
 let allData       = [];
 let currentSektor = 'all';
@@ -270,7 +278,7 @@ function renderTable() {
       <td><span class="sig ${r.signal_class}">${r.signal}</span></td>
       <td><div class="score-wrap"><div class="score-bar"><div class="score-fill" style="width:${fp}%;background:${scoreColor(fp)}"></div></div><span class="score-num">${fp}</span></div></td>
       <td><div class="score-wrap"><div class="score-bar"><div class="score-fill" style="width:${cf}%;background:${confColor(cv)}"></div></div><span class="score-num">${cv}/12</span></div></td>
-      <td><span class="rsi-val ${r.rsi>=70?'rsi-ob':r.rsi<=30?'rsi-os':'rsi-mid'} num">${r.rsi}${r.rsi>=70?' OB':r.rsi<=30?' OS':''}</span></td>
+      <td><span class="rsi-val ${r.rsi>=70?'rsi-ob':r.rsi<=30?'rsi-os':'rsi-mid'} num">${fmtNum(r.rsi,1)}${r.rsi>=70?' OB':r.rsi<=30?' OS':''}</span></td>
       <td class="${r.adx>=25?'up':'flat'}"><span class="num">${fmtNum(r.adx,1)}</span></td>
       <td class="${r.vol_ratio>=2?'up':r.vol_ratio<=0.5?'down':'flat'}"><span class="num">${fmtNum(r.vol_ratio,2)}x</span></td>
       <td><div class="ema-cell"><span class="ema-item"><span class="dot ${r.above_ema50?'green':'red'}"></span>50</span><span class="ema-item"><span class="dot ${r.above_ema200?'green':'red'}"></span>200</span><span class="st-badge ${r.supertrend==='BULL'?'bull':'bear'}">${r.supertrend}</span></div></td>
@@ -315,7 +323,7 @@ function renderCards() {
         </div>
         <div>
           <div class="sc-item-label">RSI</div>
-          <div class="sc-item-value ${r.rsi>=70?'down':r.rsi<=30?'up':'flat'}">${r.rsi}</div>
+          <div class="sc-item-value ${r.rsi>=70?'down':r.rsi<=30?'up':'flat'}">${fmtNum(r.rsi,1)}</div>
         </div>
         <div>
           <div class="sc-item-label">Confluence</div>
@@ -338,6 +346,15 @@ function sortTable(key) {
   renderCards();
 }
 function filterTable() { renderTable(); renderCards(); }
+
+async function lookupCustomCode() {
+  const input = $('custom-code-input');
+  const code = (input.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!code) { input.focus(); return; }
+  input.blur();
+  await openPanel(code);
+  input.value = '';
+}
 
 function setSektor(btn, sektor) {
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -410,14 +427,21 @@ function renderPanelTA(d) {
     `<div style="font-size:22px;font-weight:800;font-family:var(--mono)">Rp ${fmtNum(d.price,0)}</div>
      <div class="${pc}" style="font-size:13px;margin-top:4px">${pctSign(d.price_chg_pct)}${fmtNum(d.price_chg_pct,2)}% (${pctSign(d.price_chg)}Rp ${fmtNum(d.price_chg,0)})</div>`;
 
-  // SL/TP
+  // SL/TP — Entry zone dari swing_setup kalau ada, fallback ke harga saat ini
+  const sw0 = d.swing_setup;
+  const entryLo = sw0 && sw0.entry_zone_lo > 0 ? sw0.entry_zone_lo : d.price;
+  const entryHi = sw0 && sw0.entry_zone_hi > 0 ? sw0.entry_zone_hi : entryLo;
+  const entryLabel = sw0 ? sw0.name : 'Harga saat ini';
+  const entryStr = entryLo === entryHi
+    ? `Rp ${fmtNum(entryLo,0)}`
+    : `Rp ${fmtNum(entryLo,0)} \u2013 ${fmtNum(entryHi,0)}`;
   $('mod-sltp').innerHTML =
-    `<div class="ind-item"><span class="ind-label">Entry Zone</span><span class="ind-val">${fmtNum(d.best_entry,0)} \u2013 ${fmtNum(d.best_entry_hi,0)}</span></div>
-     <div class="ind-item"><span class="ind-label">Alasan</span><span class="ind-val" style="font-size:11px">${d.best_entry_reason||'--'}</span></div>
-     <div class="ind-item"><span class="ind-label">Stop Loss</span><span class="ind-val down">${fmtNum(d.sl,0)} (${d.sl_method||''})</span></div>
-     <div class="ind-item"><span class="ind-label">TP1</span><span class="ind-val up">${fmtNum(d.tp1,0)}</span></div>
-     <div class="ind-item"><span class="ind-label">TP2</span><span class="ind-val up">${fmtNum(d.tp2,0)}</span></div>
-     <div class="ind-item"><span class="ind-label">R:R</span><span class="ind-val">1:${d.rr}</span></div>`;
+    `<div class="ind-item"><span class="ind-label">Entry Zone</span><span class="ind-val">${entryStr}</span></div>
+     <div class="ind-item"><span class="ind-label">Setup</span><span class="ind-val" style="font-size:11px">${entryLabel}</span></div>
+     <div class="ind-item"><span class="ind-label">Stop Loss</span><span class="ind-val down">Rp ${fmtNum(d.sl,0)} <span style="font-size:10px;color:var(--muted)">(${d.sl_method||''})</span></span></div>
+     <div class="ind-item"><span class="ind-label">TP1</span><span class="ind-val up">Rp ${fmtNum(d.tp1,0)}</span></div>
+     <div class="ind-item"><span class="ind-label">TP2</span><span class="ind-val up">Rp ${fmtNum(d.tp2,0)}</span></div>
+     <div class="ind-item"><span class="ind-label">R:R</span><span class="ind-val">1:${fmtNum(d.rr,2)}</span></div>`;
 
   // Risk
   const riskCol = d.risk_score <= 25 ? 'up' : d.risk_score <= 50 ? 'flat' : 'down';
@@ -433,21 +457,21 @@ function renderPanelTA(d) {
 
   // Indicators
   const inds = [
-    ['RSI', d.rsi, d.rsi<30?'up':d.rsi>70?'down':'flat'],
-    ['MACD Hist', d.macd_hist, d.macd_hist>0?'up':'down'],
-    ['ADX', d.adx, d.adx>25?'up':'flat'],
+    ['RSI(14)', fmtNum(d.rsi,1), d.rsi<30?'up':d.rsi>70?'down':'flat'],
+    ['MACD Hist', (d.macd_hist>0?'+':'')+fmtNum(d.macd_hist,4), d.macd_hist>0?'up':'down'],
+    ['ADX', fmtNum(d.adx,1), d.adx>25?'up':'flat'],
     ['EMA20', fmtNum(d.ema20,0), d.price>d.ema20?'up':'down'],
     ['EMA50', fmtNum(d.ema50,0), d.price>d.ema50?'up':'down'],
     ['EMA200', fmtNum(d.ema200,0), d.price>d.ema200?'up':'down'],
     ['BB Upper', fmtNum(d.bb_upper,0), 'flat'],
     ['BB Lower', fmtNum(d.bb_lower,0), 'flat'],
-    ['Supertrend', d.st_bull?'BULL':'BEAR', d.st_bull?'up':'down'],
+    ['Supertrend', d.st_bull?'BULL \u25B2':'BEAR \u25BC', d.st_bull?'up':'down'],
     ['PSAR', fmtNum(d.psar,0), d.psar_bull?'up':'down'],
-    ['MFI', d.mfi, d.mfi<20?'up':d.mfi>80?'down':'flat'],
-    ['CMF', d.cmf, d.cmf>0?'up':'down'],
+    ['MFI', fmtNum(d.mfi,1), d.mfi<20?'up':d.mfi>80?'down':'flat'],
+    ['CMF', fmtNum(d.cmf,3), d.cmf>0?'up':'down'],
     ['ATR', fmtNum(d.atr,0), 'flat'],
-    ['Vol Ratio', d.vol_ratio+'x', d.vol_ratio>=1.5?'up':'flat'],
-    ['S/R', `R:${(d.resist||[]).map(v=>fmtNum(v,0)).join(',')} S:${(d.support||[]).map(v=>fmtNum(v,0)).join(',')}`, 'flat'],
+    ['Vol Ratio', fmtNum(d.vol_ratio,2)+'x', d.vol_ratio>=1.5?'up':'flat'],
+    ['S/R', `R:${(d.resist||[]).map(v=>fmtNum(v,0)).join('  ')} | S:${(d.support||[]).map(v=>fmtNum(v,0)).join('  ')}`, 'flat'],
   ];
   $('mod-indicators').innerHTML = inds.map(([l,v,c]) =>
     `<div class="ind-item"><span class="ind-label">${l}</span><span class="ind-val ${c}">${v}</span></div>`
@@ -482,7 +506,7 @@ function renderPanelTA(d) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// CHART (lightweight-charts)
+// CHART (matplotlib full chart — PNG from server)
 // ══════════════════════════════════════════════════════════════════════════════
 async function loadChart(code, period='6mo', btn=null) {
   if (btn) {
@@ -490,55 +514,18 @@ async function loadChart(code, period='6mo', btn=null) {
     btn.classList.add('active');
   }
   const container = $('chart-container');
-  container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim)"><span class="spinner"></span>&nbsp; Loading chart...</div>';
+  container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:300px;color:var(--dim)"><span class="spinner"></span>&nbsp; Generating chart...</div>';
 
   try {
-    const data = await fetch(`/api/chart-data/${code}?period=${period}`).then(r => r.json());
-    if (!data || !data.length) {
+    const url = `/api/chart-image/${code}?period=${period}&_t=${Date.now()}`;
+    const resp = await fetch(url);
+    if (!resp.ok) {
       container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--dim)">Chart data tidak tersedia.</div>';
       return;
     }
-    container.innerHTML = '';
-    if (chartInstance) { chartInstance.remove(); chartInstance = null; }
-
-    const chart = LightweightCharts.createChart(container, {
-      width: container.clientWidth,
-      height: 420,
-      layout: { background: { color: '#12151f' }, textColor: '#7b869c', fontFamily: 'Inter, sans-serif' },
-      grid: { vertLines: { color: '#1e2336' }, horzLines: { color: '#1e2336' } },
-      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      rightPriceScale: { borderColor: '#1e2336' },
-      timeScale: { borderColor: '#1e2336', timeVisible: false },
-    });
-    chartInstance = chart;
-
-    const candleSeries = chart.addCandlestickSeries({
-      upColor: '#22c55e', downColor: '#ef4444',
-      borderUpColor: '#22c55e', borderDownColor: '#ef4444',
-      wickUpColor: '#22c55e', wickDownColor: '#ef4444',
-    });
-    candleSeries.setData(data);
-
-    const volSeries = chart.addHistogramSeries({
-      color: '#3b82f680',
-      priceFormat: { type: 'volume' },
-      priceScaleId: 'vol',
-    });
-    chart.priceScale('vol').applyOptions({
-      scaleMargins: { top: 0.85, bottom: 0 },
-    });
-    volSeries.setData(data.map(d => ({
-      time: d.time,
-      value: d.volume,
-      color: d.close >= d.open ? '#22c55e30' : '#ef444430',
-    })));
-
-    chart.timeScale().fitContent();
-
-    new ResizeObserver(() => {
-      chart.applyOptions({ width: container.clientWidth });
-    }).observe(container);
-
+    const blob = await resp.blob();
+    const imgUrl = URL.createObjectURL(blob);
+    container.innerHTML = `<img src="${imgUrl}" style="width:100%;border-radius:8px;display:block;" alt="Chart ${code}" onload="URL.revokeObjectURL(this.src.split('?')[0])" />`;
   } catch(e) {
     console.error('chart:', e);
     container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--dim)">Error loading chart.</div>';
@@ -598,36 +585,6 @@ function faRow(label, val, cls='') {
   return `<div class="fa-row"><span class="fa-label">${label}</span><span class="fa-val ${cls}">${val}</span></div>`;
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// SETUP MEMORY
-// ══════════════════════════════════════════════════════════════════════════════
-async function loadSetupMemory() {
-  try {
-    const data = await fetch('/api/setup-memory').then(r => r.json());
-    const section = $('setup-memory-section');
-    const tbody = $('setup-tbody');
-    const count = $('setup-count');
-    if (!data || !data.length || data.error) { section.style.display = 'none'; return; }
-    section.style.display = 'block';
-    count.textContent = `${data.length} setup aktif`;
-    tbody.innerHTML = data.map(r => {
-      const qc = r.quality >= 80 ? 'up' : r.quality >= 60 ? 'flat' : 'down';
-      return `<tr>
-        <td><span class="code-cell">${r.code}</span></td>
-        <td style="font-size:12px">${r.setup_name}</td>
-        <td class="${qc}"><span class="num">${r.quality}</span></td>
-        <td><span class="num">${fmtNum(r.price_at_detect,0)}</span></td>
-        <td><span class="num" style="color:var(--cyan)">${fmtNum(r.entry_zone_lo,0)} \u2013 ${fmtNum(r.entry_zone_hi,0)}</span></td>
-        <td class="down"><span class="num">${fmtNum(r.sl,0)}</span></td>
-        <td class="up"><span class="num">${fmtNum(r.tp1,0)}</span></td>
-        <td><span class="num">1:${r.rr}</span></td>
-        <td style="font-size:11px;color:var(--dim);font-family:var(--mono)">${r.detected_date}</td>
-        <td style="font-size:11px;color:var(--dim);font-family:var(--mono)">${r.expires_date}</td>
-        <td>${r.alerted ? '\u2705' : '\u23F3'}</td>
-      </tr>`;
-    }).join('');
-  } catch(e) { console.error('setup-memory:', e); }
-}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // REFRESH & INIT
@@ -641,7 +598,6 @@ function manualRefresh() {
 async function loadAll() {
   await Promise.all([loadMacro(), loadRegime(), loadNews()]);
   await loadSignals(currentSektor);
-  await loadSetupMemory();
 }
 
 // Keyboard shortcut: Escape closes panel
@@ -904,3 +860,91 @@ setInterval(updateMarketStatus, 30000);
 updateClock();
 updateMarketStatus();
 loadAll();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ORION AI CHAT
+// ══════════════════════════════════════════════════════════════════════════════
+
+let aiPanelOpen = false;
+
+function toggleAIPanel() {
+  aiPanelOpen = !aiPanelOpen;
+  document.getElementById('ai-panel').classList.toggle('open', aiPanelOpen);
+  document.getElementById('ai-fab').classList.toggle('open', aiPanelOpen);
+  if (aiPanelOpen) document.getElementById('ai-input').focus();
+}
+
+function aiQuick(msg) {
+  document.getElementById('ai-input').value = msg;
+  sendAIMessage();
+}
+
+function appendAIMessage(text, role) {
+  const container = document.getElementById('ai-messages');
+  const wrap = document.createElement('div');
+  wrap.className = `ai-msg ai-msg-${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = 'ai-msg-bubble';
+
+  if (role === 'bot') {
+    // Render basic HTML tags from AI response
+    bubble.innerHTML = text
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/&lt;b&gt;(.*?)&lt;\/b&gt;/g, '<b>$1</b>')
+      .replace(/&lt;i&gt;(.*?)&lt;\/i&gt;/g, '<i>$1</i>')
+      .replace(/&lt;code&gt;(.*?)&lt;\/code&gt;/g, '<code>$1</code>')
+      .replace(/\n/g, '<br>');
+  } else {
+    bubble.textContent = text;
+  }
+
+  wrap.appendChild(bubble);
+  container.appendChild(wrap);
+  container.scrollTop = container.scrollHeight;
+  return wrap;
+}
+
+async function sendAIMessage() {
+  const input = document.getElementById('ai-input');
+  const sendBtn = document.getElementById('ai-send-btn');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  appendAIMessage(msg, 'user');
+
+  // Typing indicator
+  const typing = appendAIMessage('Sedang berpikir...', 'bot');
+  typing.classList.add('ai-typing');
+  sendBtn.disabled = true;
+
+  try {
+    const res = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, uid: 0 }),
+    });
+    const data = await res.json();
+    typing.remove();
+    appendAIMessage(data.response || data.error || 'Tidak ada respons.', 'bot');
+  } catch (e) {
+    typing.remove();
+    appendAIMessage('❌ Gagal menghubungi AI. Coba lagi.', 'bot');
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+async function clearAIHistory() {
+  try {
+    await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '/reset', uid: 0 }),
+    });
+  } catch (_) {}
+  const container = document.getElementById('ai-messages');
+  container.innerHTML = '<div class="ai-msg ai-msg-bot"><div class="ai-msg-bubble">Chat direset. Tanya apa aja soal saham IDX!</div></div>';
+}

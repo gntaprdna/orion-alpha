@@ -20,7 +20,13 @@ def get_fundamental(code):
 
         def safe(key):
             v = info.get(key)
-            return None if v in (None, "N/A", float("inf"), float("-inf"), 0.0) else v
+            if v is None or v == "N/A":
+                return None
+            try:
+                f = float(v)
+                return None if (f != f or abs(f) == float("inf")) else f
+            except (TypeError, ValueError):
+                return None
 
         price = safe("currentPrice") or safe("regularMarketPrice") or safe("previousClose")
         if price is None:

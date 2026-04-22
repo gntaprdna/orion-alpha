@@ -18,7 +18,7 @@ from telegram_bot.formatting import (
     format_signal_simple, format_signal_detail, format_price,
     format_ihsg, format_swing, esc, fmt_rupiah, fmt_pct, fmt_num, trend_arrow,
 )
-from telegram_bot.keyboards import signal_keyboard, chart_period_keyboard
+from telegram_bot.keyboards import signal_keyboard, chart_period_keyboard, upgrade_keyboard
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -44,9 +44,9 @@ async def cmd_signal(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(
             f"⚠️ *Kuota /signal habis\\!*\n\n"
             f"Kamu sudah pakai /signal *{used}x* hari ini \\(max {daily_limit}x untuk Free\\)\\.\n\n"
-            "Upgrade ke *Starter* untuk /signal unlimited:\n"
-            "👉 Ketik /upgrade",
+            "Upgrade ke *Starter* untuk /signal unlimited:",
             parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
 
@@ -111,12 +111,12 @@ async def cmd_chart(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not saas.can_use_chart(uid):
         await update.message.reply_text(
             "🔒 */chart* tersedia mulai paket *Starter*\\.\n\n"
-            "Upgrade sekarang dan dapatkan:\n"
-            "• /chart candlestick \\+ Entry/SL/TP\n"
+            "Upgrade dan dapatkan:\n"
+            "• Chart candlestick \\+ Entry/SL/TP\n"
             "• /signal unlimited\n"
-            "• /fa fundamental analysis\n\n"
-            "👉 Ketik /upgrade \\(Rp 49\\.000/bulan\\)",
+            "• /fa, /swing, /sizing, /kalkulator",
             parse_mode=ParseMode.MARKDOWN_V2,
+            reply_markup=upgrade_keyboard(),
         )
         return
 
@@ -217,7 +217,11 @@ async def cmd_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "pct": r.get("pct"),
         "volume": r.get("volume"),
     })
-    await update.message.reply_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
+    await update.message.reply_text(
+        msg,
+        parse_mode=ParseMode.MARKDOWN_V2,
+        reply_markup=signal_keyboard(code),
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

@@ -9,7 +9,7 @@ from telegram.ext import ContextTypes
 from core import saas
 from telegram_bot.config import BOT_NAME, BOT_VERSION, PAYMENT_REKENING, PAYMENT_QRIS
 from telegram_bot.formatting import esc
-from telegram_bot.keyboards import help_keyboard
+from telegram_bot.keyboards import help_keyboard, upgrade_keyboard, upgrade_back_keyboard, start_keyboard, quick_help_keyboard
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -19,40 +19,27 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Welcome message + auto-register user."""
     user = update.effective_user
     name = user.first_name if user else "Trader"
-    # Auto-register ke DB
     if user:
         saas.ensure_user(user.id, user.username or user.first_name or "")
 
-    msg = f"""👋 Halo *{esc(name)}*\\!
-
-Selamat datang di *{esc(BOT_NAME)}* 📊
-Bot analisis saham IDX untuk trader Indonesia — dari pemula sampai yang sudah berpengalaman\\.
-
-*🆓 Coba gratis sekarang:*
-• /signal BBCA \\- Sinyal BUY/SELL \\+ Entry/SL/TP
-• /ihsg \\- Kondisi pasar & makro
-• /scan \\- Scan saham per sektor
-• /edu rsi \\- Belajar analisis teknikal
-
-*⭐ Starter \\(Rp 49\\.000/bln\\):*
-• /signal unlimited \\+ /chart candlestick
-• /swing \\- Screener 20 swing setup
-• /sizing \\- Kalkulasi lot & risiko
-• /fa \\+ /fascan \\- Analisis fundamental
-• /scan semua sektor
-
-*💎 Pro \\(Rp 99\\.000/bln\\):*
-• /backtest \\- Backtest historis 1y/2y/3y
-• 🔔 Auto swing alert setiap 15 menit jam bursa
-
-_⚠️ Untuk edukasi, bukan rekomendasi investasi\\._
-_Data delay \~15 menit\\. Always DYOR\\._
-
-/help \\- semua perintah \\| /upgrade \\- info berlangganan
-"""
+    msg = (
+        f"👋 Halo, <b>{name}</b>!\n\n"
+        f"<b>Orion</b> — Analisis saham IDX untuk trader Indonesia.\n\n"
+        f"🎓 <b>Baru pertama kali?</b> Ketik /tutorial untuk walkthrough 5 step.\n\n"
+        f"<b>Coba gratis sekarang:</b>\n"
+        f"  /signal BBCA  —  sinyal + entry/SL/TP\n"
+        f"  /ihsg         —  kondisi pasar & makro\n"
+        f"  /scan         —  screener 60+ saham\n"
+        f"  /edu rsi      —  30 topik edukasi\n\n"
+        f"<b>Starter</b> <i>Rp 49.000/bln</i> — unlock chart, swing,\n"
+        f"FA, sizing, kalkulator + unlimited signal\n\n"
+        f"<b>Pro</b> <i>Rp 99.000/bln</i> — backtest + auto alert\n\n"
+        f"<i>Data delay ~15 menit · Bukan rekomendasi investasi</i>"
+    )
     await update.message.reply_text(
         msg,
-        parse_mode=ParseMode.MARKDOWN_V2,
+        parse_mode=ParseMode.HTML,
+        reply_markup=start_keyboard(),
         disable_web_page_preview=True,
     )
 
@@ -199,32 +186,23 @@ _Gratis untuk semua user_
 `/edu` \\- daftar semua topik
 """
 
-HELP_PREMIUM = """💎 *Paket Langganan*
-
-*🆓 Free — Gratis*
-• /signal — max 3x/hari
-• /scan — per sektor saja
-• /price, /ihsg, /regime, /news, /edu — unlimited
-• /chart, /fa, /swing, /sizing tidak tersedia
-
-*⭐ Starter — Rp 49\\.000/bulan*
-• Semua fitur Free \\+
-• /signal — unlimited
-• /chart — candlestick \\+ indikator
-• /scan — semua sektor
-• /fa — analisis fundamental
-• /swing — screener 20 swing setup
-• /sizing — position sizing & lot
-• /fascan — scan fundamental watchlist
-
-*💎 Pro — Rp 99\\.000/bulan*
-• Semua fitur Starter \\+
-• /backtest — backtest historis 1y/2y/3y
-• 🔔 Auto swing alert setiap 15 menit saat jam bursa
-
-Ketik /upgrade untuk info cara berlangganan\\.
-Ketik /status untuk cek paket aktif kamu\\.
-"""
+HELP_PREMIUM = (
+    "💎  <b>Paket Langganan</b>\n\n"
+    "🆓  <b>Free</b>  —  Gratis\n"
+    "  /signal 3×/hari  ·  /scan per sektor\n"
+    "  /price  /ihsg  /regime  /news  /edu  unlimited\n\n"
+    "⭐  <b>Starter</b>  —  Rp 49.000/bulan\n"
+    "  ✓  /signal unlimited\n"
+    "  ✓  /chart  /swing  /fa  /fascan\n"
+    "  ✓  /sizing  /kalkulator\n"
+    "  ✓  /scan semua sektor\n\n"
+    "💎  <b>Pro</b>  —  Rp 99.000/bulan\n"
+    "  ✓  Semua Starter  +\n"
+    "  ✓  /backtest historis 1–3 tahun\n"
+    "  ✓  🔔 Auto swing alert jam bursa\n\n"
+    "Ketik /upgrade untuk berlangganan.\n"
+    "Ketik /status untuk cek paket aktif."
+)
 
 
 async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -252,10 +230,12 @@ async def callback_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "premium":      HELP_PREMIUM,
     }
     content = content_map.get(category, HELP_HOME)
+    # HELP_PREMIUM pakai HTML, sisanya MarkdownV2
+    mode = ParseMode.HTML if category == "premium" else ParseMode.MARKDOWN_V2
 
     await query.edit_message_text(
         content,
-        parse_mode=ParseMode.MARKDOWN_V2,
+        parse_mode=mode,
         reply_markup=help_keyboard(),
         disable_web_page_preview=True,
     )
@@ -264,43 +244,102 @@ async def callback_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ═══════════════════════════════════════════════════════════════════════════════
 # /upgrade — info cara berlangganan
 # ═══════════════════════════════════════════════════════════════════════════════
+_UPGRADE_HOME = (
+    "💎  <b>Paket Langganan Orion</b>\n\n"
+    "🆓  <b>Free</b>  —  Gratis\n"
+    "  /signal 3×/hari  ·  /scan per sektor\n"
+    "  /ihsg  ·  /regime  ·  /news  ·  /edu\n\n"
+    "⭐  <b>Starter</b>  —  <b>Rp 49.000/bulan</b>\n"
+    "  ✓  /signal unlimited\n"
+    "  ✓  /chart  /swing  /fa  /fascan\n"
+    "  ✓  /sizing  /kalkulator\n"
+    "  ✓  /scan semua sektor\n\n"
+    "💎  <b>Pro</b>  —  <b>Rp 99.000/bulan</b>\n"
+    "  ✓  Semua fitur Starter  +\n"
+    "  ✓  /backtest historis 1–3 tahun\n"
+    "  ✓  🔔 Auto swing alert jam bursa\n\n"
+    "<i>Pilih paket di bawah untuk cara bayar ↓</i>"
+)
+
+
+def _payment_msg(plan: str, user_id: int) -> str:
+    rekening = PAYMENT_REKENING or "—  (hubungi admin)"
+    qris_line = f"\n  atau via QRIS (minta ke admin)" if PAYMENT_QRIS else ""
+    label  = "Starter — Rp 49.000/bulan" if plan == "starter" else "Pro — Rp 99.000/bulan"
+    harga  = "49.000" if plan == "starter" else "99.000"
+    icon   = "⭐" if plan == "starter" else "💎"
+    return (
+        f"{icon}  <b>{label}</b>\n\n"
+        f"<b>Cara berlangganan:</b>\n\n"
+        f"1.  Transfer  <b>Rp {harga}</b>  ke:\n"
+        f"    <code>{rekening}</code>{qris_line}\n\n"
+        f"2.  Kirim bukti transfer ke admin dengan info:\n"
+        f"    • Telegram ID: <code>{user_id}</code>\n"
+        f"    • Paket: {icon} {label}\n\n"
+        f"3.  Akses aktif dalam &lt;1 jam\n\n"
+        f"<i>Simpan Telegram ID kamu: <code>{user_id}</code></i>"
+    )
+
+
 async def cmd_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Tampilkan info paket & cara bayar."""
     user = update.effective_user
     if user:
         saas.ensure_user(user.id, user.username or user.first_name or "")
 
-    rekening = PAYMENT_REKENING or "Hubungi admin"
-    qris_note = "\n📱 *QRIS:* tersedia \\(kirim /upgrade ke admin\\)" if PAYMENT_QRIS else ""
-
-    msg = (
-        "💎 *Paket Langganan Orion*\n\n"
-        "🆓 *Free — Gratis*\n"
-        "• /signal max 3x/hari\n"
-        "• /scan per sektor saja\n"
-        "• /price, /ihsg, /regime, /news, /edu unlimited\n\n"
-        "⭐ *Starter — Rp 49\\.000/bulan*\n"
-        "• /signal unlimited\n"
-        "• /chart — candlestick \\+ indikator\n"
-        "• /scan — semua sektor\n"
-        "• /fa — analisis fundamental\n"
-        "• /swing — screener 20 swing setup\n"
-        "• /sizing — position sizing & lot\n"
-        "• /fascan — scan fundamental watchlist\n\n"
-        "💎 *Pro — Rp 99\\.000/bulan*\n"
-        "• Semua fitur Starter \\+\n"
-        "• /backtest — backtest historis 1y/2y/3y\n"
-        "• 🔔 Auto swing alert 15 menit saat jam bursa\n\n"
-        "━━━━━━━━━━━━━━━━━━━\n"
-        "💳 *Cara Berlangganan:*\n\n"
-        f"1\\. Transfer ke: `{esc(rekening)}`"
-        f"{qris_note}\n"
-        "2\\. Kirim bukti transfer \\+ Telegram ID kamu ke admin\n"
-        "3\\. Akun aktif dalam \\<1 jam\n\n"
-        "_Cara dapat Telegram ID: ketik /status_"
+    await update.message.reply_text(
+        _UPGRADE_HOME,
+        parse_mode=ParseMode.HTML,
+        reply_markup=upgrade_keyboard(),
     )
 
-    await update.message.reply_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
+
+async def callback_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Handle tombol pilih paket di /upgrade."""
+    query = update.callback_query
+    await query.answer()
+    action  = query.data.split(":", 1)[1]
+    user_id = query.from_user.id if query.from_user else 0
+
+    if action == "home":
+        await query.edit_message_text(
+            _UPGRADE_HOME,
+            parse_mode=ParseMode.HTML,
+            reply_markup=upgrade_keyboard(),
+        )
+        return
+
+    if action == "compare":
+        text = (
+            "📊  <b>Perbandingan Paket</b>\n\n"
+            "<pre>"
+            f"{'Fitur':<22} {'Free':^6} {'Starter':^8} {'Pro':^5}\n"
+            f"{'─'*45}\n"
+            f"{'/signal':<22} {'3×/hr':^6} {'∞':^8} {'∞':^5}\n"
+            f"{'/chart':<22} {'✗':^6} {'✓':^8} {'✓':^5}\n"
+            f"{'/swing':<22} {'✗':^6} {'✓':^8} {'✓':^5}\n"
+            f"{'/fa + /fascan':<22} {'✗':^6} {'✓':^8} {'✓':^5}\n"
+            f"{'/sizing + /kalkulator':<22} {'✗':^6} {'✓':^8} {'✓':^5}\n"
+            f"{'/scan semua sektor':<22} {'✗':^6} {'✓':^8} {'✓':^5}\n"
+            f"{'/backtest':<22} {'✗':^6} {'✗':^8} {'✓':^5}\n"
+            f"{'Auto swing alert':<22} {'✗':^6} {'✗':^8} {'✓':^5}\n"
+            f"{'─'*45}\n"
+            f"{'Harga/bulan':<22} {'0':^6} {'49rb':^8} {'99rb':^5}"
+            "</pre>"
+        )
+        await query.edit_message_text(
+            text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=upgrade_back_keyboard(),
+        )
+        return
+
+    if action in ("starter", "pro"):
+        await query.edit_message_text(
+            _payment_msg(action, user_id),
+            parse_mode=ParseMode.HTML,
+            reply_markup=upgrade_back_keyboard(),
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -310,7 +349,7 @@ async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Tampilkan status plan user."""
     user = update.effective_user
     if not user:
-        await update.message.reply_text("❌ Tidak dapat mendeteksi user\\.", parse_mode=ParseMode.MARKDOWN_V2)
+        await update.message.reply_text("❌ Tidak dapat mendeteksi user.")
         return
 
     saas.ensure_user(user.id, user.username or user.first_name or "")
@@ -320,25 +359,22 @@ async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
     db_user    = saas.get_user(user.id)
     expire     = db_user.get("expire_date") if db_user else None
 
-    can_use, used, daily_limit = saas.check_signal_quota(user.id)
-    quota_str = f"{used}/{daily_limit}" if daily_limit else "unlimited"
+    _, used, daily_limit = saas.check_signal_quota(user.id)
+    quota_str = "unlimited" if not daily_limit else f"{used}/{daily_limit} hari ini"
 
     lines = [
-        f"👤 *Status Akun*\n",
-        f"🆔 Telegram ID: `{user.id}`",
-        f"{emoji} Plan: *{esc(plan_label)}*",
+        "👤  <b>Status Akun</b>\n",
+        f"🆔  Telegram ID  <code>{user.id}</code>",
+        f"{emoji}  Paket  <b>{plan_label}</b>",
     ]
     if expire:
-        lines.append(f"📅 Berlaku sampai: `{esc(expire)}`")
-    lines.append(f"📊 /signal hari ini: {esc(quota_str)}")
-
-    if plan == "free":
-        lines.append("")
-        lines.append("_Ketik /upgrade untuk upgrade paket_")
+        lines.append(f"📅  Berlaku sampai  <code>{expire}</code>")
+    lines.append(f"📊  /signal  {quota_str}")
 
     await update.message.reply_text(
         "\n".join(lines),
-        parse_mode=ParseMode.MARKDOWN_V2,
+        parse_mode=ParseMode.HTML,
+        reply_markup=upgrade_keyboard() if plan == "free" else None,
     )
 
 
@@ -360,6 +396,7 @@ async def cmd_ping(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_unknown(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle unknown commands."""
     await update.message.reply_text(
-        "❓ Perintah tidak dikenal\\. Ketik /help untuk daftar perintah\\.",
+        "❓ Perintah tidak dikenal\\.",
         parse_mode=ParseMode.MARKDOWN_V2,
+        reply_markup=quick_help_keyboard(),
     )

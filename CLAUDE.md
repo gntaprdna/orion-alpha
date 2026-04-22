@@ -1,27 +1,31 @@
-# SignalBot IDX — CLAUDE.md
+# Orion (SignalBot IDX) — CLAUDE.md
 
 ## Project Overview
 
-**SignalBot IDX** is a multi-platform bot for Indonesian stock market (BEI/IDX) analysis. It provides technical analysis, fundamental analysis, market monitoring, news aggregation, and financial education. Satu analysis engine (`core/`) dikonsumsi oleh 3 interface:
+**Orion** (formerly SignalBot IDX) is a multi-platform bot for Indonesian stock market (BEI/IDX) analysis. Telegram-first, with Discord + Web dashboard secondary. Satu analysis engine (`core/`) dikonsumsi oleh 3 interface:
 
+- **Telegram bot** (`telegram_bot/`) — **primary**, 20+ commands, inline keyboards, SaaS tiered (Free/Starter/Pro), AI agents
 - **Discord bot** (`bot.py`) — 37 commands, Discord embeds + UI buttons, scheduled broadcasts
 - **Web dashboard** (`dashboard/`) — FastAPI + lightweight-charts, akses via browser
-- **Telegram bot** (`telegram_bot/`) — 10 commands MVP, inline keyboards, target trader pemula
 
 Karakteristik:
-- Tracks **60+ stocks** across 9 sectors
-- Modular architecture: `core/` (analysis) + 3 interface layers
+- Tracks **60+ stocks** (WATCHLIST) + **149 stocks** (ALL_IDX) + personal watchlists
+- Modular architecture: `core/` (analysis) + 3 interface layers + `ai/` (LLM agents)
 - Targets Indonesian retail investors; UI text is in **Indonesian**
+- 134 pytest tests (pure-fn, no network)
 
 ## Tech Stack
 
 - **Language**: Python 3.10+
+- **Telegram**: python-telegram-bot 21.0+ (async, long-polling, inline keyboards, job queue)
 - **Discord**: discord.py 2.3.0+
-- **Telegram**: python-telegram-bot 21.0+ (async, long-polling)
 - **Web**: FastAPI + uvicorn + Jinja2 + lightweight-charts (frontend)
+- **AI**: google-genai (Gemini 2.5 Flash) + ollama (Qwen 2.5 3B fallback)
 - **Data**: yfinance (OHLCV, delayed ~15 min), pandas, numpy
-- **Charts**: mplfinance, matplotlib
-- **DB**: SQLite (signals journal + setup memory)
+- **Charts**: mplfinance, matplotlib (white theme, light-green bullish candles)
+- **Export**: openpyxl (XLSX dengan formatting)
+- **DB**: SQLite (5 DB terpisah: signals, portfolio, alerts, prefs, watchlist)
+- **Testing**: pytest 9+
 - **Other**: python-dotenv, pytz (WIB/Asia/Jakarta), feedparser (RSS)
 
 ## Project Structure
@@ -48,20 +52,51 @@ signalbot-idx/
 │   ├── server.py               # API endpoints — import langsung dari core/
 │   ├── static/ (app.js, style.css)
 │   └── templates/index.html
-├── telegram_bot/               # Telegram interface (MVP, 10 commands)
-│   ├── __init__.py
-│   ├── config.py               # Load TELEGRAM_TOKEN dari .env
-│   ├── formatting.py           # MarkdownV2 formatters + signal message
-│   ├── keyboards.py            # Inline keyboard builders
+├── ai/                         # LLM agents (Gemini + Ollama fallback)
+│   ├── agent.py                # Orion AI (general analysis via tools)
+│   ├── portfolio_agent.py      # Portfolio AI (owner, manage trades)
+│   ├── portfolio_parser.py     # Regex fast-path (no LLM for structured cmds)
+│   ├── content_agent.py        # Channel content writer
+│   ├── trading_agents.py       # Trading frameworks
+│   └── swing_explainer.py      # Deterministic swing alert narasi
+├── telegram_bot/               # Telegram interface (primary, 20+ commands)
 │   ├── main.py                 # Entry point — python -m telegram_bot.main
+│   ├── config.py               # Load TELEGRAM_TOKEN + OWNER_TELEGRAM_ID
+│   ├── formatting.py           # MarkdownV2 + HTML formatters
+│   ├── keyboards.py            # Inline keyboard builders (signal, upgrade, quick_help)
+│   ├── loading.py              # Loading-state UX (async ctx manager)
+│   ├── broadcast.py            # Auto swing broadcast 15-menit + per-user filter
 │   └── handlers/
-│       ├── basic.py            # /start, /help, /ping
-│       ├── signal.py           # /signal, /chart, /price, /ihsg
+│       ├── basic.py            # /start, /help, /ping, /status, /upgrade, /unknown
+│       ├── signal.py           # /signal, /chart, /price, /ihsg + callbacks
 │       ├── market.py           # /regime, /scan
-│       └── fundamental.py      # /fa, /news
-├── data/                       # SQLite DB + cache
-│   ├── signals.db
-│   └── cache.json
+│       ├── fundamental.py      # /fa, /news
+│       ├── analysis.py         # /swing, /sizing, /fascan, /backtest
+│       ├── screener.py         # /fascreen (custom FA filter)
+│       ├── alerts.py           # /alert personal price trigger + background checker
+│       ├── watchlist.py        # /watchlist personal (add/del/scan)
+│       ├── portfolio_chat.py   # /portfolio mode + inline keyboard
+│       ├── debrief.py          # /debrief trade stats (owner)
+│       ├── export.py           # /export portfolio XLSX (owner)
+│       ├── prefs.py            # /prefs configurable defaults
+│       ├── calculator.py       # /kalkulator (Avg Down/Up/Sizing/Porto)
+│       ├── edu.py              # /edu topik + kamus
+│       ├── tutorial.py         # /tutorial 5-step walkthrough
+│       ├── ai_chat.py          # Mode router (orion/portfolio/content/trading)
+│       ├── content_chat.py     # /content
+│       ├── trading_chat.py     # /trading
+│       ├── group.py            # Group chat → forward hasil ke DM
+│       └── admin.py            # /addpremium, /checkuser, /listusers, /cachestats
+├── tests/                      # pytest (134 tests, no network)
+│   └── conftest.py             # Set SIGNALBOT_DATA_DIR ke /tmp/signalbot_test_data
+├── data/                       # SQLite DB + cache (auto-generated, gitignored)
+│   ├── signals.db              # Journal + setup memory
+│   ├── portfolio.db            # Posisi personal (owner)
+│   ├── alerts.db               # Price alerts + broadcast log
+│   ├── prefs.db                # Per-user preferences
+│   ├── watchlist.db            # Personal watchlist
+│   ├── cache.json
+│   └── backups/                # Daily DB snapshots (rotated 7 hari)
 ├── requirements.txt
 ├── .env                        # DISCORD_TOKEN + TELEGRAM_TOKEN + channel IDs (not committed)
 ├── .env.example
@@ -153,30 +188,78 @@ patterns             market
 | Event handlers | `on_ready`, `on_command_error`, `status_rotation` |
 | Discord-specific journal | `log_signal_to_journal`, `_build_outcome_embed`, `evaluate_pending_signals` |
 
-### telegram_bot/ Structure (Telegram Layer)
+### telegram_bot/ Structure (Primary Interface)
 
-Modular (tidak single-file seperti bot.py), target scope MVP: 10 commands + inline keyboards.
+Telegram adalah interface primer sejak v2.2. Modular, 20+ commands, 3 SaaS tier (Free/Starter/Pro). AI agents hanya untuk owner.
 
+**Core files:**
 | File | Description |
 |------|-------------|
-| `config.py` | Load `TELEGRAM_TOKEN` dari `.env` + validate (exit kalau kosong) |
-| `formatting.py` | MarkdownV2 formatters — signal message, price, regime, scan, FA, news. Semua text di-escape pakai regex (helper `esc()`). Style: **ramah pemula** dengan label seperti "Target 1: Rp X (naik Y%)" |
-| `keyboards.py` | 5 inline keyboard builders: `signal_keyboard`, `chart_period_keyboard`, `scan_sektor_keyboard`, `news_source_keyboard`, `help_keyboard` |
-| `main.py` | Entry point — build `Application`, register 11 command handlers + 8 callback handlers, run `app.run_polling()` |
-| `handlers/basic.py` | `/start`, `/help`, `/ping` + `callback_help` (tombol kategori help) |
-| `handlers/signal.py` | `/signal`, `/chart`, `/price`, `/ihsg` + callbacks (`signal`, `chart`, `detail`, `sr`) |
-| `handlers/market.py` | `/regime`, `/scan` + `callback_scan` (tombol sektor) |
-| `handlers/fundamental.py` | `/fa`, `/news` + callbacks (`fa`, `news`) |
+| `config.py` | Load `TELEGRAM_TOKEN` + `OWNER_TELEGRAM_ID` dari `.env` |
+| `formatting.py` | MarkdownV2 + HTML formatters. Helper `esc()` untuk MarkdownV2, `html.escape()` untuk HTML |
+| `keyboards.py` | Inline keyboard builders: `signal_keyboard`, `upgrade_keyboard`, `quick_help_keyboard`, dll |
+| `loading.py` | `Loading` async ctx mgr — edit "⏳ loading..." message jadi hasil akhir |
+| `broadcast.py` | Auto swing alert tiap 15-menit jam bursa. Scan union (default + semua personal watchlist), filter per-user sebelum kirim |
+| `main.py` | Entry point — register semua handlers + background job queue |
 
-**Commands MVP (10):**
-- Basic: `/start`, `/help`, `/ping`
-- Analisis: `/signal`, `/chart`, `/price`, `/ihsg`, `/fa`
-- Market: `/regime`, `/scan`
-- News: `/news`
+**Free tier (semua user):**
+| Handler | Commands |
+|---------|----------|
+| `basic.py` | `/start`, `/help`, `/ping`, `/status`, `/upgrade`, `/tutorial`, `/unknown` |
+| `signal.py` | `/signal`, `/chart`, `/price`, `/ihsg` (5 signal/hari free limit) |
+| `market.py` | `/regime`, `/scan` |
+| `fundamental.py` | `/fa`, `/news` |
+| `edu.py` | `/edu`, kamus 30+ istilah |
+| `tutorial.py` | `/tutorial` 5-step walkthrough + callback nav |
 
-**Callback query pattern:** `action:param[:param2]` (e.g. `chart:BBCA:3mo`, `scan:Perbankan`, `fa:BBCA`)
+**Starter+ (Rp 49k/bln):**
+| Handler | Commands |
+|---------|----------|
+| `analysis.py` | `/swing`, `/sizing`, `/fascan` |
+| `screener.py` | `/fascreen` (custom FA filter: pe<15 roe>15 score>60) |
+| `alerts.py` | `/alert` personal price trigger + 15-min checker job |
+| `watchlist.py` | `/watchlist` personal (max 50 saham, union dgn default saat broadcast/scan) |
+| `calculator.py` | `/kalkulator` (Avg Down/Up, Position Sizing, Avg Porto) |
 
-**Belum ada (Phase 2 planned):** `/backtest`, `/swing`, `/pattern`, `/compare`, `/sizing`, `/trail`, `/dividend`, `/edu`, `/kamus`, `/fascan`, background broadcast loops, personal alerts, user watchlist.
+**Pro (Rp 99k/bln):**
+| Handler | Commands |
+|---------|----------|
+| `analysis.py` | `/backtest` + auto swing broadcast 15-menit + unlimited signal |
+
+**Owner-only (private, via `OWNER_TELEGRAM_ID` check):**
+| Handler | Commands |
+|---------|----------|
+| `portfolio_chat.py` | `/portfolio` mode + inline keyboards + `callback_portfolio` |
+| `debrief.py` | `/debrief` trade stats (win rate, profit factor, per-code) |
+| `export.py` | `/export` XLSX dengan formatting (bold header, P&L color, summary row) |
+| `prefs.py` | `/prefs`, `/prefs set KEY VALUE`, `/prefs reset` |
+| `ai_chat.py` | Mode router: Orion AI / Portfolio / Content / Trading |
+| `content_chat.py`, `trading_chat.py` | `/content`, `/trading` — mode switcher |
+| `admin.py` | `/addpremium`, `/checkuser`, `/listusers`, `/cachestats` |
+
+### Callback Query Patterns
+
+Pattern: `<prefix>:<action>[:<param>]`
+
+- `signal:`, `chart:`, `detail:`, `sr:`, `swing:` → signal handler
+- `scan:` → market
+- `fa:`, `news:` → fundamental
+- `help:`, `upgrade:` → basic
+- `calc:` → calculator
+- `edu:` → edu
+- `tut:` → tutorial
+- `pf:` → portfolio mode buttons
+- `alert:` → alert confirmation
+- `wl:` → watchlist confirmation
+- `swex:` → swing explain button (broadcast alert)
+
+**Commands total (20+):**
+- Free: `/start`, `/help`, `/ping`, `/tutorial`, `/status`, `/upgrade`, `/signal`, `/chart`, `/price`, `/ihsg`, `/regime`, `/scan`, `/fa`, `/news`, `/edu`
+- Starter+: `/swing`, `/sizing`, `/fascan`, `/fascreen`, `/alert`, `/watchlist`, `/kalkulator`
+- Pro: `/backtest` + auto broadcast
+- Owner: `/portfolio`, `/debrief`, `/export`, `/prefs`, `/ai`, `/content`, `/trading`, `/aireset`, `/poreset`, `/creset`
+
+**Callback query pattern:** `action:param[:param2]` (e.g. `chart:BBCA:3mo`, `scan:Perbankan`, `wl:clear_confirm`)
 
 ## Key Design Patterns
 
@@ -209,6 +292,46 @@ Modular (tidak single-file seperti bot.py), target scope MVP: 10 commands + inli
 - All schedules in **WIB (Asia/Jakarta, UTC+7)**
 - Market hours: 09:00–16:00 Mon–Fri
 
+### SaaS Tier Gating
+
+Feature access via `core.saas.can_use_X(user_id)` → bool. Current gates:
+- `can_use_chart`, `can_use_fa`, `can_scan_all`, `can_use_backtest`, `can_use_swing`, `can_use_sizing`, `can_use_fascan`, `can_use_kalkulator`, `can_receive_broadcast`
+
+Pattern di handler:
+```python
+if not saas.can_use_X(uid):
+    await update.message.reply_text(
+        "🔒 Fitur ini mulai paket Starter ...",
+        reply_markup=upgrade_keyboard(),
+    )
+    return
+```
+
+### Portfolio System (owner-only)
+
+- `core/portfolio.py`: SQLite, `add_position`, `close_position`, `calc_pnl`
+- **Fee integration**: `calc_pnl` auto-deduct buy+sell fee dari `prefs.buy_fee` / `prefs.sell_fee` (default 0.15% each). Return both `gross_pnl` dan `raw_pnl` (NET).
+- **Date override**: `add_position(date_open="2026-04-15")` via natural language parsing → catat trade lampau
+- **Equity formula**: `equity = modal + realized + floating`, `cash = modal + realized - committed`
+- **Progress bar**: unicode ▰▱ 10-segmen di summary output
+- **AI agent**: `ai/portfolio_agent.py` dengan regex fast-path (`ai/portfolio_parser.py`) — command terstruktur instant tanpa LLM
+
+### Personal Watchlist + Auto Broadcast
+
+- `core/watchlist.py`: per-user DB, max 50 saham
+- Broadcast `telegram_bot/broadcast.py` scan **union** (WATCHLIST_FLAT 62 + all personal codes)
+- Per-user filter sebelum kirim: alert code X cuma dikirim ke user yg memiliki X di (default ∪ personal)
+- `wl.get_effective_codes(uid)` = kombinasi default + personal user ini
+- `wl.get_all_active_codes()` = union dari semua user (untuk batch scan sekali)
+
+### Reliability Patterns
+
+- **yfinance retry**: `_yf_retry(fn, attempts=3, backoff=0.6)` di `core/data.py` wrap semua call
+- **Persistent broadcast state**: `alerts.broadcast_log` table — mark-sent SEBELUM kirim, survive restart
+- **DB migrations**: `core/migrations.py` pakai `PRAGMA user_version`. Modul call `run_migrations(DB_PATH, [(1, "name", fn_v1), (2, "name", fn_v2)])` saat load.
+- **Auto-backup**: `core/backup.py::backup_all()` dipanggil di bot startup → copy semua DB ke `data/backups/<db>.YYYY-MM-DD`, rotasi 7 hari
+- **Test isolation**: `tests/conftest.py` set `SIGNALBOT_DATA_DIR=/tmp/signalbot_test_data` SEBELUM import modul → tests ga pernah touch production DB. Semua DB module pakai `core.paths.db_path()` yang respect env var.
+
 ### Scheduled Tasks (WIB)
 | Time | Task |
 |------|------|
@@ -237,3 +360,7 @@ Modular (tidak single-file seperti bot.py), target scope MVP: 10 commands + inli
 - When modifying analysis logic: edit in `core/`, **all 3 interfaces** (Discord, dashboard, Telegram) automatically benefit
 - When modifying interface-specific UI: edit di folder interface-nya (`bot.py`, `dashboard/`, atau `telegram_bot/`). Jangan taruh code platform-specific di `core/`
 - **Telegram MarkdownV2 escaping**: karakter `_*[]()~`> #+-=|{}.!` WAJIB di-escape pakai `\`. Pakai helper `esc()` dari `telegram_bot/formatting.py`. Kalau pesan error dengan "can't find end of italic entity", biasanya ada `~` atau `_` yang belum di-escape
+- **Telegram HTML escaping**: lebih mudah dari MarkdownV2 — tag yg didukung cuma `<b>`, `<i>`, `<code>`, `<pre>`, `<a>`. User-input (notes, code, dll) WAJIB di-`html.escape()` sebelum disisipkan ke template HTML. Kalau tidak, karakter `<` atau `&` dari user input bakal bikin parse error
+- **Jangan wipe production DB saat testing!** Tests HARUS isolated via `SIGNALBOT_DATA_DIR` env var. Contoh berbahaya: `from core.portfolio import clear_all_positions; clear_all_positions()` tanpa set env var → hapus DB user beneran. Kalau nambah DB module baru, pakai `core.paths.db_path(filename)` bukan hardcoded path
+- **Running tests**: `pytest tests/ -q`. Conftest set `SIGNALBOT_DATA_DIR=/tmp/signalbot_test_data` otomatis. 134 test, <3 detik, no network
+- **DB backup**: otomatis dijalankan saat `python -m telegram_bot.main` startup via `core.backup.backup_all()`. Restore manual: `cp data/backups/portfolio.db.YYYY-MM-DD data/portfolio.db`
