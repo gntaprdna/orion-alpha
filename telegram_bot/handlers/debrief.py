@@ -107,18 +107,19 @@ def _format_stats(stats: dict, per_code: list[dict], open_positions: list[dict])
     avg_l    = stats["avg_loss_pct"]
     pf       = stats["profit_factor"]
 
+    pf_str = f"{pf:.2f}" if pf is not None else "∞ (no loss)"
+
     lines.append(f"<b>Overall ({total} trade selesai)</b>")
     lines.append(
-        f"<pre>"
+        "<pre>"
         f"Win / Loss : {wins}W / {losses}L ({wr:.1f}% WR)\n"
         f"Total P&amp;L : {_rp(tot_rp)}\n"
         f"Avg P&amp;L   : {avg_pct:+.2f}%\n"
         f"Avg Win    : {avg_w:+.2f}%\n"
         f"Avg Loss   : {avg_l:+.2f}%\n"
-        f"Profit Fac : {pf:.2f}" if pf is not None else
-        f"Profit Fac : ∞ (no loss)"
+        f"Profit Fac : {pf_str}"
+        "</pre>"
     )
-    lines[-1] += "</pre>"
 
     # Best / worst
     best  = stats["best"]

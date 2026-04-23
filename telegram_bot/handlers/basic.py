@@ -6,8 +6,12 @@ from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
 
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
 from core import saas
-from telegram_bot.config import BOT_NAME, BOT_VERSION, PAYMENT_REKENING, PAYMENT_QRIS
+from telegram_bot.config import (
+    BOT_NAME, BOT_VERSION, PAYMENT_REKENING, PAYMENT_QRIS, ADMIN_CONTACT_USERNAME,
+)
 from telegram_bot.formatting import esc
 from telegram_bot.keyboards import help_keyboard, upgrade_keyboard, upgrade_back_keyboard, start_keyboard, quick_help_keyboard
 
@@ -187,21 +191,37 @@ _Gratis untuk semua user_
 """
 
 HELP_PREMIUM = (
-    "💎  <b>Paket Langganan</b>\n\n"
-    "🆓  <b>Free</b>  —  Gratis\n"
-    "  /signal 3×/hari  ·  /scan per sektor\n"
-    "  /price  /ihsg  /regime  /news  /edu  unlimited\n\n"
-    "⭐  <b>Starter</b>  —  Rp 49.000/bulan\n"
-    "  ✓  /signal unlimited\n"
-    "  ✓  /chart  /swing  /fa  /fascan\n"
-    "  ✓  /sizing  /kalkulator\n"
-    "  ✓  /scan semua sektor\n\n"
-    "💎  <b>Pro</b>  —  Rp 99.000/bulan\n"
-    "  ✓  Semua Starter  +\n"
-    "  ✓  /backtest historis 1–3 tahun\n"
-    "  ✓  🔔 Auto swing alert jam bursa\n\n"
-    "Ketik /upgrade untuk berlangganan.\n"
-    "Ketik /status untuk cek paket aktif."
+    "💎 <b>Paket Langganan Orion</b>\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "🆓 <b>FREE</b> · Gratis\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "• 3× /signal per hari\n"
+    "• /scan per sektor\n"
+    "• /price · /ihsg · /regime\n"
+    "• /news · /edu\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "⭐ <b>STARTER</b> · Rp 49.000/bulan\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "Semua Free plus:\n"
+    "✓ /signal unlimited\n"
+    "✓ /chart · /swing\n"
+    "✓ /fa · /fascan · /fascreen\n"
+    "✓ /sizing · /kalkulator\n"
+    "✓ /scan semua sektor\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "💎 <b>PRO</b> · Rp 99.000/bulan\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "Semua Starter plus:\n"
+    "✓ /backtest historis\n"
+    "✓ /alert · /watchlist pribadi\n"
+    "✓ 🔔 Auto swing alert\n"
+    "✓ 🎨 /share PNG card\n"
+    "\n"
+    "<i>Ketik /upgrade untuk berlangganan</i>\n"
+    "<i>Ketik /status untuk cek paket aktif</i>"
 )
 
 
@@ -245,40 +265,82 @@ async def callback_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # /upgrade — info cara berlangganan
 # ═══════════════════════════════════════════════════════════════════════════════
 _UPGRADE_HOME = (
-    "💎  <b>Paket Langganan Orion</b>\n\n"
-    "🆓  <b>Free</b>  —  Gratis\n"
-    "  /signal 3×/hari  ·  /scan per sektor\n"
-    "  /ihsg  ·  /regime  ·  /news  ·  /edu\n\n"
-    "⭐  <b>Starter</b>  —  <b>Rp 49.000/bulan</b>\n"
-    "  ✓  /signal unlimited\n"
-    "  ✓  /chart  /swing  /fa  /fascan\n"
-    "  ✓  /sizing  /kalkulator\n"
-    "  ✓  /scan semua sektor\n\n"
-    "💎  <b>Pro</b>  —  <b>Rp 99.000/bulan</b>\n"
-    "  ✓  Semua fitur Starter  +\n"
-    "  ✓  /backtest historis 1–3 tahun\n"
-    "  ✓  🔔 Auto swing alert jam bursa\n\n"
+    "💎 <b>Paket Langganan Orion</b>\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "🆓 <b>FREE</b> · Gratis\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "• 3× /signal per hari\n"
+    "• /scan per sektor\n"
+    "• /price · /ihsg · /regime\n"
+    "• /news · /edu\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "⭐ <b>STARTER</b> · <b>Rp 49.000/bulan</b>\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "Semua Free plus:\n"
+    "✓ /signal unlimited\n"
+    "✓ /chart · /swing\n"
+    "✓ /fa · /fascan · /fascreen\n"
+    "✓ /sizing · /kalkulator\n"
+    "✓ /scan semua sektor\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "💎 <b>PRO</b> · <b>Rp 99.000/bulan</b>\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "Semua Starter plus:\n"
+    "✓ /backtest historis\n"
+    "✓ /alert · /watchlist pribadi\n"
+    "✓ 🔔 Auto swing alert 15 menit\n"
+    "✓ 🎨 /share PNG card\n"
+    "\n"
     "<i>Pilih paket di bawah untuk cara bayar ↓</i>"
 )
 
 
 def _payment_msg(plan: str, user_id: int) -> str:
     rekening = PAYMENT_REKENING or "—  (hubungi admin)"
-    qris_line = f"\n  atau via QRIS (minta ke admin)" if PAYMENT_QRIS else ""
+    qris_line = f"\n    atau via QRIS (minta ke admin)" if PAYMENT_QRIS else ""
     label  = "Starter — Rp 49.000/bulan" if plan == "starter" else "Pro — Rp 99.000/bulan"
     harga  = "49.000" if plan == "starter" else "99.000"
     icon   = "⭐" if plan == "starter" else "💎"
+
+    if ADMIN_CONTACT_USERNAME:
+        admin_line = (
+            f'    👤 Admin: <a href="https://t.me/{ADMIN_CONTACT_USERNAME}">'
+            f"@{ADMIN_CONTACT_USERNAME}</a>  <i>(tap untuk DM)</i>"
+        )
+    else:
+        admin_line = "    👤 Admin: <i>(hubungi admin — username belum diset)</i>"
+
     return (
         f"{icon}  <b>{label}</b>\n\n"
         f"<b>Cara berlangganan:</b>\n\n"
         f"1.  Transfer  <b>Rp {harga}</b>  ke:\n"
         f"    <code>{rekening}</code>{qris_line}\n\n"
-        f"2.  Kirim bukti transfer ke admin dengan info:\n"
+        f"2.  DM admin dengan bukti transfer + info:\n"
+        f"{admin_line}\n"
         f"    • Telegram ID: <code>{user_id}</code>\n"
         f"    • Paket: {icon} {label}\n\n"
         f"3.  Akses aktif dalam &lt;1 jam\n\n"
         f"<i>Simpan Telegram ID kamu: <code>{user_id}</code></i>"
     )
+
+
+def _payment_keyboard(plan: str) -> InlineKeyboardMarkup:
+    """Keyboard halaman pembayaran — DM admin + back."""
+    rows = []
+    if ADMIN_CONTACT_USERNAME:
+        rows.append([
+            InlineKeyboardButton(
+                f"💬 DM Admin @{ADMIN_CONTACT_USERNAME}",
+                url=f"https://t.me/{ADMIN_CONTACT_USERNAME}",
+            ),
+        ])
+    rows.append([
+        InlineKeyboardButton("← Kembali", callback_data="upgrade:home"),
+    ])
+    return InlineKeyboardMarkup(rows)
 
 
 async def cmd_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -338,7 +400,8 @@ async def callback_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(
             _payment_msg(action, user_id),
             parse_mode=ParseMode.HTML,
-            reply_markup=upgrade_back_keyboard(),
+            reply_markup=_payment_keyboard(action),
+            disable_web_page_preview=True,
         )
 
 

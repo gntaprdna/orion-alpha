@@ -7,7 +7,10 @@ Fungsi utama:
   Supertrend + Volume + RSI + MACD (mplfinance). Return buf.
 """
 import io
+import logging
 from datetime import datetime, timedelta
+
+logger = logging.getLogger(__name__)
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -53,8 +56,12 @@ def generate_full_chart(code, period="6mo"):
     _fetch_map = {"3mo": "1y", "6mo": "2y", "1y": "2y", "ytd": "2y", "3y": "5y", "5y": "5y"}
     fetch_period = _fetch_map.get(period, "2y")
     df_full = get_df(code, period=fetch_period, interval="1d")
-    if df_full is None or len(df_full) < 60:
-        return None, [], {}
+    if df_full is None:
+        logger.warning(f"[FULLCHART] {code} fail: df_full None (period={fetch_period}) — yfinance unavailable atau kode invalid")
+        return None, [], {"error": "yfinance_no_data", "stage": "df_full"}
+    if len(df_full) < 60:
+        logger.warning(f"[FULLCHART] {code} fail: df_full too short (len={len(df_full)}, need 60) — saham baru listed?")
+        return None, [], {"error": "insufficient_history", "stage": "df_full", "rows": len(df_full)}
 
     # Pattern detection tetap pakai period asli
     _, patterns = detect_chart_patterns(code, period)
@@ -63,8 +70,12 @@ def generate_full_chart(code, period="6mo"):
 
     # Slice df display sesuai period yang diminta
     df_display = get_df(code, period=period, interval="1d")
-    if df_display is None or len(df_display) < 20:
-        return None, [], {}
+    if df_display is None:
+        logger.warning(f"[FULLCHART] {code} fail: df_display None (period={period})")
+        return None, [], {"error": "yfinance_no_data", "stage": "df_display"}
+    if len(df_display) < 20:
+        logger.warning(f"[FULLCHART] {code} fail: df_display too short (len={len(df_display)}, need 20)")
+        return None, [], {"error": "insufficient_history", "stage": "df_display", "rows": len(df_display)}
 
     # Hitung indikator dari data penuh, lalu slice
     close_full = df_full["Close"].squeeze()
@@ -117,13 +128,11 @@ def generate_full_chart(code, period="6mo"):
     try:
         sig_r = generate_signal(code)
     except Exception as _e:
-        import traceback
-        print(f"[FULLCHART] generate_signal({code}) error: {_e}")
-        traceback.print_exc()
+        logger.error(f"[FULLCHART] generate_signal({code}) exception: {_e}", exc_info=True)
         sig_r = None
     if sig_r is None:
-        print(f"[FULLCHART] generate_signal({code}) returned None")
-        return None, [], {}
+        logger.warning(f"[FULLCHART] {code} fail: generate_signal returned None")
+        return None, [], {"error": "signal_failed", "stage": "signal"}
 
     sig_label = sig_r["signal"]
     sl = sig_r.get("sl", 0)
@@ -201,16 +210,17 @@ def generate_full_chart(code, period="6mo"):
     PURPLE   = '#7c3aed'
     CYAN     = '#0891b2'
 
-    # Candlestick colors — bullish: light green fill, bearish: light gray
-    BULL_BODY = '#bbf7d0'
-    BULL_EDGE = '#16a34a'
-    BEAR_BODY = '#e2e8f0'
-    BEAR_EDGE = '#64748b'
+    # Candlestick colors — TradingView-style: solid teal-green bull, dark slate bear
+    BULL_BODY = '#089981'
+    BULL_EDGE = '#089981'
+    BEAR_BODY = '#1e293b'
+    BEAR_EDGE = '#1e293b'
 
     plt.rcParams.update({
-        'figure.facecolor': BG, 'axes.facecolor': BG_PANEL, 'axes.edgecolor': EDGE,
+        'figure.facecolor': BG, 'axes.facecolor': BG, 'axes.edgecolor': EDGE,
         'axes.labelcolor': TEXT_DIM, 'xtick.color': TEXT_MUT, 'ytick.color': TEXT_DIM,
-        'grid.color': GRID, 'grid.alpha': 0.8, 'text.color': TEXT, 'font.size': 10,
+        'grid.color': GRID, 'grid.alpha': 0.5, 'text.color': TEXT, 'font.size': 10,
+        'axes.linewidth': 0.5, 'xtick.major.size': 3, 'ytick.major.size': 3,
     })
 
     # MACD & BB data for new panels
@@ -222,8 +232,51 @@ def generate_full_chart(code, period="6mo"):
     bb_u_s = bb_u_full.reindex(display_idx)
     bb_l_s = bb_l_full.reindex(display_idx)
 
-    fig = plt.figure(figsize=(18, 12), dpi=110)
-    gs = gridspec.GridSpec(4, 1, height_ratios=[6, 1.2, 1.2, 1.2], hspace=0.06)
+    # Figure dengan extra top space buat header panel (fig.text based)
+    fig = plt.figure(figsize=(18, 12.5), dpi=110)
+    fig.subplots_adjust(top=0.93)  # reserve top 7% for header
+
+    # ── HEADER BAR (top of figure) ───────────────────────────────────────
+    # Layout: [code·period ... price ▲chg%  |  signal badge]
+    _period_label = period.upper()
+    _chg_color    = '#089981' if price_chg >= 0 else '#ef4444'
+    _chg_arrow    = "▲" if price_chg >= 0 else "▼"
+    _sig_map = {
+        "STRONG BUY":  ("#089981", "#ecfdf5"),
+        "BUY":         ("#089981", "#ecfdf5"),
+        "NETRAL":      ("#64748b", "#f1f5f9"),
+        "SELL":        ("#ef4444", "#fef2f2"),
+        "STRONG SELL": ("#ef4444", "#fef2f2"),
+    }
+    _sig_fg, _sig_bg = _sig_map.get(sig_label.upper(), ("#64748b", "#f1f5f9"))
+
+    # Title (left): CODE · period
+    fig.text(0.05, 0.965, f"{code.upper()}", fontsize=22, fontweight='bold',
+             color=TEXT, ha='left', va='center')
+    fig.text(0.05, 0.940, f"{_period_label} · Orion Quant",
+             fontsize=10, color=TEXT_MUT, ha='left', va='center', style='italic')
+
+    # Center: Price + change
+    fig.text(0.45, 0.965, f"Rp {price:,.0f}", fontsize=20, fontweight='bold',
+             color=TEXT, ha='left', va='center')
+    fig.text(0.45, 0.940,
+             f"{_chg_arrow}  {'+' if price_chg >= 0 else '−'}{abs(price_chg):,.0f}  "
+             f"({'+' if price_chg_pct >= 0 else '−'}{abs(price_chg_pct):.2f}%)",
+             fontsize=11, fontweight='bold', color=_chg_color,
+             ha='left', va='center')
+
+    # Right: Signal badge (score + confluence di bawah)
+    fig.text(0.95, 0.965, sig_label, fontsize=16, fontweight='bold',
+             color=_sig_fg, ha='right', va='center',
+             bbox=dict(boxstyle='round,pad=0.45', facecolor=_sig_bg,
+                       edgecolor=_sig_fg, linewidth=1.2))
+    fig.text(0.95, 0.935,
+             f"Score {pct_score:.0f}/100  ·  Confl {confluence}/12",
+             fontsize=9, color=TEXT_DIM, ha='right', va='center')
+
+    # Panel ratios: price dominant, volume 2nd priority, MACD/RSI compact
+    gs = gridspec.GridSpec(4, 1, height_ratios=[6, 1.5, 1.0, 0.9],
+                           hspace=0.05, top=0.92, bottom=0.05)
     ax_price = fig.add_subplot(gs[0])
     ax_vol   = fig.add_subplot(gs[1], sharex=ax_price)
     ax_macd  = fig.add_subplot(gs[2], sharex=ax_price)
@@ -233,7 +286,7 @@ def generate_full_chart(code, period="6mo"):
 
     # ── PANEL 1: HARGA ───────────────────────────────────────────────────
 
-    # 1) Supertrend background shading
+    # 1) Supertrend background shading — very subtle (hampir invisible)
     st_vals = st_trend.values
     _i = 0
     while _i < n:
@@ -241,34 +294,35 @@ def generate_full_chart(code, period="6mo"):
         _j = _i
         while _j < n and ((int(st_vals[_j]) == 1) == _bull if not (st_vals[_j] != st_vals[_j]) else _bull):
             _j += 1
-        color_shade = (*([c/255 for c in (22,163,74)]), 0.04) if _bull else (*([c/255 for c in (220,38,38)]), 0.04)
+        color_shade = (*([c/255 for c in (8,153,129)]), 0.025) if _bull else (*([c/255 for c in (30,41,59)]), 0.025)
         ax_price.axvspan(_i - 0.5, _j - 0.5, color=color_shade)
         _i = _j
 
-    # 2) Bollinger Bands — shaded fill
-    ax_price.fill_between(x, bb_l_s.values, bb_u_s.values, alpha=0.06, color=CYAN, zorder=1)
-    ax_price.plot(x, bb_u_s.values, color=CYAN, linewidth=0.6, alpha=0.3, zorder=2)
-    ax_price.plot(x, bb_l_s.values, color=CYAN, linewidth=0.6, alpha=0.3, zorder=2)
+    # 2) Bollinger Bands — muted (hampir ga kelihatan, optional context)
+    ax_price.fill_between(x, bb_l_s.values, bb_u_s.values, alpha=0.03, color=CYAN, zorder=1)
+    ax_price.plot(x, bb_u_s.values, color=CYAN, linewidth=0.4, alpha=0.2, zorder=2)
+    ax_price.plot(x, bb_l_s.values, color=CYAN, linewidth=0.4, alpha=0.2, zorder=2)
 
-    # 3) EMA lines
+    # 3) EMA lines — thinner + slightly muted. Legend di top-left (bukan inline)
     _ema_cfg = [
-        (ema20,  '#0284c7', 1.2, 0.9, 'EMA20'),
-        (ema50,  '#d97706', 1.2, 0.9, 'EMA50'),
-        (ema100, PURPLE,    1.0, 0.8, 'EMA100'),
-        (ema200, '#ea580c', 2.0, 0.9, 'EMA200'),
+        (ema20,  '#0284c7', 0.9, 0.75, 'EMA20'),
+        (ema50,  '#d97706', 0.9, 0.75, 'EMA50'),
+        (ema100, PURPLE,    0.7, 0.55, 'EMA100'),
+        (ema200, '#ea580c', 1.3, 0.75, 'EMA200'),
     ]
     for _ema_s, _ema_c, _ema_w, _ema_a, _ema_lbl in _ema_cfg:
         _ema_vals = _ema_s.values
-        ax_price.plot(x, _ema_vals, color=_ema_c, linewidth=_ema_w, alpha=_ema_a, zorder=2)
-        _last_v = _safe_float(_ema_s.iloc[-1])
-        if not (_last_v != _last_v):
-            ax_price.annotate(_ema_lbl, xy=(n - 1, _last_v),
-                              fontsize=7, color=_ema_c, fontweight='bold',
-                              xytext=(6, 0), textcoords='offset points', va='center',
-                              bbox=dict(boxstyle='round,pad=0.15', facecolor=BG_PANEL, alpha=0.8, edgecolor='none'))
+        ax_price.plot(x, _ema_vals, color=_ema_c, linewidth=_ema_w, alpha=_ema_a, zorder=2,
+                      label=_ema_lbl)
 
-    # 4) Candlestick — bullish: light green fill, bearish: light gray fill
-    _cw = 0.55
+    # EMA legend top-left corner — compact, no frame
+    ax_price.legend(loc='upper left', fontsize=8, frameon=False,
+                    ncol=4, handlelength=1.5, columnspacing=1.2,
+                    bbox_to_anchor=(0.005, 0.98))
+
+    # 4) Candlestick — TradingView-style: solid teal bull / dark slate bear
+    # Wick same color as body (clean uniform look), body solid filled no outline contrast
+    _cw = 0.62
     for i in range(n):
         o_v = _safe_float(opn.iloc[i])
         c_v = _safe_float(close.iloc[i])
@@ -279,15 +333,15 @@ def generate_full_chart(code, period="6mo"):
         body_h = abs(c_v - o_v)
         if body_h < (y_max - y_min) * 0.001:
             body_h = (y_max - y_min) * 0.001
-        if is_bull:
-            ax_price.plot([i, i], [l_v, body_low], color=BULL_EDGE, linewidth=0.9, zorder=3)
-            ax_price.plot([i, i], [body_low + body_h, h_v], color=BULL_EDGE, linewidth=0.9, zorder=3)
-            ax_price.add_patch(plt.Rectangle((i - _cw/2, body_low), _cw, body_h,
-                              facecolor=BULL_BODY, edgecolor=BULL_EDGE, linewidth=0.8, zorder=4))
-        else:
-            ax_price.plot([i, i], [l_v, h_v], color=BEAR_EDGE, linewidth=0.9, zorder=3)
-            ax_price.add_patch(plt.Rectangle((i - _cw/2, body_low), _cw, body_h,
-                              facecolor=BEAR_BODY, edgecolor=BEAR_EDGE, linewidth=0.8, zorder=4))
+        _color = BULL_EDGE if is_bull else BEAR_EDGE
+        # Single wick line bottom→top (ga perlu split — body di overlay on top)
+        ax_price.plot([i, i], [l_v, h_v], color=_color, linewidth=1.1, zorder=3,
+                      solid_capstyle='butt')
+        # Solid body — edgecolor same as face (seamless solid appearance)
+        ax_price.add_patch(plt.Rectangle(
+            (i - _cw/2, body_low), _cw, body_h,
+            facecolor=_color, edgecolor=_color, linewidth=0, zorder=4,
+        ))
 
     # 5) Current price — glow dot + dashed line
     ax_price.plot(n - 1, price, marker='o', color=BLUE, markersize=6, zorder=7,
@@ -300,14 +354,16 @@ def generate_full_chart(code, period="6mo"):
     if ns:
         ax_price.axhline(y=ns, color='#6b7280', linestyle='--', linewidth=1.0, alpha=0.6, zorder=2)
 
-    # 6b) Pivot Points — daily PP, R1, S1
+    # 6b) Pivot Points — daily PP, R1, S1 (minimal, no labels to avoid clutter)
+    # Lines hampir invisible sebagai context; kalau butuh precise check, user
+    # lihat S/R labels di right-edge yg udah prominent.
     _pvt = sig_r.get("pivot") or {}
     _dp = _pvt.get("daily") or {}
     if _dp:
-        for _pk, _pc, _pl in [("pp", '#2563eb', 'PP'), ("r1", '#16a34a', 'R1'), ("s1", '#dc2626', 'S1')]:
-            ax_price.axhline(y=_dp[_pk], color=_pc, linestyle='-.', linewidth=0.7, alpha=0.35, zorder=2)
-            ax_price.annotate(_pl, xy=(1, _dp[_pk]), fontsize=6, color=_pc, alpha=0.6,
-                              xytext=(-3, 0), textcoords='offset points', ha='right', va='center')
+        for _pk, _pc in [("pp", '#94a3b8'), ("r1", '#94a3b8'), ("s1", '#94a3b8')]:
+            if _pk in _dp and _dp[_pk]:
+                ax_price.axhline(y=_dp[_pk], color=_pc, linestyle=':',
+                                 linewidth=0.4, alpha=0.4, zorder=1)
 
     # 7) Zone shading — entry zone + profit zone + risk zone
     # Entry zone: shaded band antara entry_lo dan entry_hi (biru, lebih gelap)
@@ -319,8 +375,42 @@ def generate_full_chart(code, period="6mo"):
         ax_price.axhspan(entry_hi, tp1, alpha=0.04, color=GREEN, zorder=1)
         ax_price.axhspan(sl, entry_lo, alpha=0.04, color=RED, zorder=1)
 
+    # 7b) Pattern zone shading — shade kontraksi/base area jika terdeteksi
+    # Ambil last N bars dari swing_lo/swing_hi setup buat highlight compression
+    if _swing_setup:
+        _sw_lo = _swing_setup.get("swing_lo")
+        _sw_hi = _swing_setup.get("swing_hi")
+        _sw_type = (_swing_setup.get("setup_type") or "").lower()
+        # Untuk setup kontraksi/base: shade region harga + bars
+        if _sw_lo and _sw_hi and _sw_lo < _sw_hi and _sw_type in (
+            "vcp", "flat_base", "bb_squeeze_break", "cuphandle",
+            "accumulation_zone", "inside_bar_break", "flag_continuation",
+        ):
+            # Tentukan bar range (fallback: last 20 bars)
+            _bars_back = 20
+            if "vcp" in _sw_type: _bars_back = 15
+            elif "flat_base" in _sw_type: _bars_back = 25
+            elif "flag" in _sw_type: _bars_back = 10
+            elif "inside_bar" in _sw_type: _bars_back = 3
+            _x_start = max(0, n - _bars_back)
+            _x_end   = n - 1
+            # Rect shading — subtle amber background
+            ax_price.fill_betweenx(
+                [_sw_lo, _sw_hi], _x_start - 0.5, _x_end + 0.5,
+                color=AMBER, alpha=0.05, zorder=1,
+            )
+            # Border tipis
+            ax_price.plot(
+                [_x_start - 0.5, _x_end + 0.5, _x_end + 0.5, _x_start - 0.5, _x_start - 0.5],
+                [_sw_lo, _sw_lo, _sw_hi, _sw_hi, _sw_lo],
+                color=AMBER, linewidth=0.6, alpha=0.35, zorder=1,
+            )
+
     # 8) Level lines
-    sl_pct = round((price - sl) / price * 100, 1) if sl and price else 0
+    # Semua pct dihitung (target - price) / price — sign natural, format {+.1f}%
+    # Sebelum: sl_pct = (price - sl)/price → POSITIF, display "+20.6%" (salah semantik)
+    # Sekarang: sl_pct = (sl - price)/price → NEGATIF, display "-20.6%" (benar)
+    sl_pct  = round((sl  - price) / price * 100, 1) if sl  and price else 0
     tp1_pct = round((tp1 - price) / price * 100, 1) if tp1 and price else 0
     tp2_pct = round((tp2 - price) / price * 100, 1) if tp2 and price else 0
 
@@ -331,39 +421,78 @@ def generate_full_chart(code, period="6mo"):
     if tp2:
         ax_price.axhline(y=tp2, color=GREEN, linewidth=1.2, linestyle='--', alpha=0.7, zorder=5)
 
-    # 9) Anti-overlap labels — badge style
-    _lbl_bbox = dict(boxstyle='round,pad=0.35', alpha=0.9)
+    # 9) Level labels — clean right-edge badges, anti-overlap
+    # Offset x beyond last bar supaya ga overlap dgn last-price badge
     _raw_labels = []
-    # Label entry zone: tampilkan midpoint dengan range
-    _entry_zone_label = (f'IDEAL Rp {entry_lo:,.0f}  |  MAKS Rp {entry_hi:,.0f}'
-                         if entry_lo != entry_hi else f'ENTRY  Rp {entry_lo:,.0f}')
-    _raw_labels.append((entry, _entry_zone_label, BLUE, '#dbeafe', 9))
+    # Entry zone: single compact label di midpoint
+    _entry_label = (f'Entry  {entry_lo:,.0f}–{entry_hi:,.0f}'
+                    if entry_lo != entry_hi else f'Entry  {entry_lo:,.0f}')
+    _raw_labels.append((entry,   _entry_label, BLUE,  9))
     if sl:
-        _raw_labels.append((sl, f'SL  Rp {sl:,.0f}  (-{sl_pct:.1f}%)', RED, RED_DM, 10))
+        _raw_labels.append((sl,  f'SL  {sl:,.0f}  ({sl_pct:+.1f}%)',  RED,   10))
     if tp1:
-        _raw_labels.append((tp1, f'TP1  Rp {tp1:,.0f}  (+{tp1_pct:.1f}%)', GREEN, GREEN_DM, 10))
+        _raw_labels.append((tp1, f'TP1  {tp1:,.0f}  ({tp1_pct:+.1f}%)', GREEN, 10))
     if tp2:
-        _raw_labels.append((tp2, f'TP2  Rp {tp2:,.0f}  (+{tp2_pct:.1f}%)', GREEN, GREEN_DM, 9))
+        _raw_labels.append((tp2, f'TP2  {tp2:,.0f}  ({tp2_pct:+.1f}%)', GREEN, 9))
     if nr:
-        _raw_labels.append((nr, f'R  Rp {nr:,.0f}', '#64748b', '#f1f5f9', 9))
+        _raw_labels.append((nr,  f'R  {nr:,.0f}',  '#64748b', 8))
     if ns:
-        _raw_labels.append((ns, f'S  Rp {ns:,.0f}', '#64748b', '#f1f5f9', 9))
+        _raw_labels.append((ns,  f'S  {ns:,.0f}',  '#64748b', 8))
 
     _raw_labels.sort(key=lambda t: t[0])
-    _min_gap = (y_max - y_min) * 0.035
+    _min_gap = (y_max - y_min) * 0.028
     _placed = []
-    for _lv, _lt, _lc, _lbg, _lfs in _raw_labels:
+    for _lv, _lt, _lc, _lfs in _raw_labels:
         _y = _lv
         for _py in _placed:
             if abs(_y - _py) < _min_gap:
                 _y = _py + _min_gap if _lv >= _py else _py - _min_gap
         _placed.append(_y)
-        ax_price.annotate(_lt, xy=(n - 1, _lv), xytext=(8, (_y - _lv) / (y_max - y_min) * 600),
-                          textcoords='offset points', fontsize=_lfs, fontweight='bold',
-                          color=_lc, va='center',
-                          bbox={**_lbl_bbox, 'facecolor': _lbg, 'edgecolor': _lc, 'linewidth': 0.8},
-                          arrowprops=dict(arrowstyle='-', color=_lc, lw=0.6, alpha=0.4)
-                          if abs(_y - _lv) > _min_gap * 0.5 else None)
+        # Minimal bbox (no bg), subtle line connector kalau offset
+        ax_price.annotate(
+            _lt, xy=(n - 1, _lv),
+            xytext=(95, (_y - _lv) / (y_max - y_min) * 600),
+            textcoords='offset points', fontsize=_lfs, fontweight='bold',
+            color=_lc, va='center', ha='left',
+            annotation_clip=False,
+            arrowprops=dict(arrowstyle='-', color=_lc, lw=0.5, alpha=0.35)
+            if abs(_y - _lv) > _min_gap * 0.5 else None,
+        )
+
+    # Setup marker — arrow ▲ di atas bar dimana setup trigger
+    # Default: last candle. Kalau detector provide trigger_bar_ago, pakai itu.
+    if _swing_setup:
+        _q = _swing_setup.get("quality", 0)
+        _setup_name_short = _swing_setup.get("setup_type", "").replace("_", " ").title()
+        _direction = _swing_setup.get("direction", "bullish")
+        _arrow = "▲" if _direction == "bullish" else "▼"
+        _marker_color = BULL_EDGE if _direction == "bullish" else BEAR_EDGE
+
+        _bar_ago = int(_swing_setup.get("trigger_bar_ago", 0) or 0)
+        _marker_idx = max(0, n - 1 - _bar_ago)
+        _marker_y = _safe_float(high.iloc[_marker_idx]) if _direction == "bullish" \
+                    else _safe_float(low.iloc[_marker_idx])
+        _pad = (y_max - y_min) * 0.02
+        _y_pos = _marker_y + _pad if _direction == "bullish" else _marker_y - _pad
+        _va = 'bottom' if _direction == "bullish" else 'top'
+
+        # Kalau trigger bar bukan last, tambahin "Xb ago" supaya user tahu
+        _age_text = f"  ({_bar_ago}b ago)" if _bar_ago > 0 else ""
+        ax_price.annotate(
+            f"{_arrow} {_setup_name_short}  Q{_q}{_age_text}",
+            xy=(_marker_idx, _y_pos),
+            fontsize=9, fontweight='bold', color=_marker_color,
+            ha='center', va=_va, zorder=10,
+            bbox=dict(boxstyle='round,pad=0.3',
+                      facecolor='white', edgecolor=_marker_color, linewidth=1.0),
+        )
+        # Vertical dashed line connector dari marker ke actual bar (kalau offset)
+        if _bar_ago > 0:
+            ax_price.plot(
+                [_marker_idx, _marker_idx],
+                [_marker_y, _y_pos],
+                color=_marker_color, linewidth=0.6, linestyle=':', alpha=0.5, zorder=9,
+            )
 
     # 9) Pengecualian pattern: hanya 1 confirmed pattern pada STRONG signal
     if ("STRONG" in sig_label) and patterns:
@@ -395,22 +524,35 @@ def generate_full_chart(code, period="6mo"):
                       fontsize=9, color=TEXT_DIM, va='center', fontweight='bold')
 
     ax_price.set_ylim(y_min, y_max)
+    # Y-axis di kanan (TradingView style)
+    ax_price.yaxis.tick_right()
+    ax_price.yaxis.set_label_position("right")
     ax_price.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f'{v:,.0f}'))
-    ax_price.grid(True, axis='y', color=GRID, alpha=0.4, linewidth=0.4)
+    # Round y-tick ke angka bulat
+    from matplotlib.ticker import MaxNLocator
+    ax_price.yaxis.set_major_locator(MaxNLocator(nbins=8, steps=[1, 2, 2.5, 5, 10]))
+    ax_price.grid(True, axis='y', color=GRID, alpha=0.35, linewidth=0.4)
     ax_price.grid(True, axis='x', color=GRID, alpha=0.15, linewidth=0.3)
     for sp in ax_price.spines.values():
         sp.set_color(EDGE)
     ax_price.spines['top'].set_visible(False)
-    ax_price.spines['right'].set_visible(False)
-    ax_price.tick_params(labelbottom=False, length=0)
+    ax_price.spines['left'].set_visible(False)  # hide left, show right
+    ax_price.tick_params(labelbottom=False, length=0, right=True, left=False)
 
-    # Setup name di kanan atas panel harga
-    _setup_title = entry_reason if entry_reason else "No Setup Detected"
-    ax_price.text(
-        0.99, 1.01, _setup_title,
-        transform=ax_price.transAxes,
-        color=BLUE, fontsize=10, fontweight='bold',
-        ha='right', va='bottom')
+    # Floating last-price badge di right edge — colored based on change
+    _last_bg = '#089981' if price_chg >= 0 else '#ef4444'
+    ax_price.annotate(
+        f' {price:,.0f} ',
+        xy=(n - 1, price), xytext=(46, 0),
+        textcoords='offset points',
+        fontsize=10, fontweight='bold', color='white',
+        ha='center', va='center', zorder=11,
+        bbox=dict(boxstyle='round,pad=0.25', facecolor=_last_bg,
+                  edgecolor='none'),
+        annotation_clip=False,
+    )
+
+    # (setup name sudah ditampilkan di setup marker ▲ di last candle — ga perlu duplikasi)
 
     # ── PANEL 2: VOLUME ──────────────────────────────────────────────────
     vol_vals = vol.values
@@ -504,34 +646,10 @@ def generate_full_chart(code, period="6mo"):
     ax_rsi.set_xticklabels([date_labels[i] for i in tick_pos], fontsize=8, rotation=0)
     ax_rsi.set_xlim(-0.5, n + 8)
 
-    # ── HEADER ───────────────────────────────────────────────────────────
-    fig.subplots_adjust(top=0.88, bottom=0.13, left=0.06, right=0.94)
-
-    _sig_color = GREEN if 'BUY' in sig_label else RED if 'SELL' in sig_label else AMBER
-    _chg_sign = "+" if price_chg >= 0 else ""
-    _chg_color = GREEN if price_chg > 0 else RED if price_chg < 0 else TEXT_DIM
-
-    # Baris 1: Code + Price + Change | Signal
-    fig.text(0.06, 0.97, f"{code.upper()}",
-             fontsize=26, fontweight='bold', color=TEXT, va='top')
-    fig.text(0.06, 0.945, f"Rp {price:,.0f}  ",
-             fontsize=18, fontweight='bold', color=TEXT, va='top')
-    fig.text(0.22, 0.945,
-             f"{_chg_sign}{price_chg:,.0f} ({_chg_sign}{price_chg_pct:.2f}%)",
-             fontsize=14, fontweight='bold', color=_chg_color, va='top')
-    fig.text(0.50, 0.97, sig_label,
-             fontsize=22, fontweight='bold', color=_sig_color, va='top')
-    fig.text(0.50, 0.945,
-             f"Score {pct_score:.0f}/100  \u00b7  Confluence {confluence}/12  \u00b7  R:R 1:{rr}",
-             fontsize=12, color=TEXT_DIM, va='top')
-    # Baris 2: Entry/SL/TP
-    _entry_diff = f" ({(entry - price) / price * 100:+.1f}%)" if entry != price else ""
-    fig.text(0.06, 0.915,
-             f"Entry {entry:,.0f}{_entry_diff}  \u2192  TP1 {tp1:,.0f} (+{tp1_pct:.1f}%)  \u2192  TP2 {tp2:,.0f} (+{tp2_pct:.1f}%)  \u2192  SL {sl:,.0f} (-{sl_pct:.1f}%)",
-             fontsize=11, color=TEXT_DIM, va='top')
-    # Baris 3: Regime + Flow + Date
+    # (header baru sudah di-set di top of function via fig.text at y=0.94-0.97)
+    # Subtitle ringkas di bawah header: regime + flow (single line, non-intrusive)
     _last_date = df.index[-1].strftime('%d %b %Y')
-    _mf5 = sig_r.get("mf_5d", 0)
+    _mf5  = sig_r.get("mf_5d",  0)
     _mf20 = sig_r.get("mf_20d", 0)
     if _mf5 > 0 and _mf20 > 0:
         _flow_lbl = "Akumulasi"; _flow_clr = GREEN
@@ -544,12 +662,14 @@ def generate_full_chart(code, period="6mo"):
     else:
         _flow_lbl = "Netral"; _flow_clr = TEXT_DIM
     _mf5_str = _fmt_rupiah_short(_mf5)
-    fig.text(0.06, 0.895,
-             f"{regime_str}  \u00b7  ADX {adx_v:.0f}  \u00b7  Vol {vol_ratio}x  \u00b7  {_last_date}",
-             fontsize=10, color=TEXT_MUT, va='top')
-    fig.text(0.50, 0.895,
-             f"Flow 5D: Rp {_mf5_str} ({_flow_lbl})",
-             fontsize=10, fontweight='bold', color=_flow_clr, va='top')
+
+    # Single subtle status line below header (regime · flow · adx · vol · date)
+    fig.text(
+        0.5, 0.915,
+        f"{regime_str}  ·  Flow 5D {_mf5_str} ({_flow_lbl})  ·  "
+        f"ADX {adx_v:.0f}  ·  Vol {vol_ratio}x  ·  {_last_date}",
+        fontsize=9, color=TEXT_DIM, ha='center', va='center', alpha=0.8,
+    )
 
     # ── BOTTOM-RIGHT INFO PANEL ─────────────────────────────────────────
     # 3 columns at the bottom: Key Levels | Indicators | Pivot
@@ -599,10 +719,24 @@ def generate_full_chart(code, period="6mo"):
     if patterns:
         _annotate_patterns_on_ax(ax_price, patterns, n, close.values)
 
-    # Footer
+    # Watermark subtle diagonal di area harga
+    ax_price.text(
+        0.5, 0.5, "ORION",
+        transform=ax_price.transAxes,
+        fontsize=70, fontweight='bold',
+        color=TEXT_MUT, alpha=0.04,
+        ha='center', va='center', rotation=0, zorder=0,
+    )
+
+    # Footer (center)
     fig.text(0.5, 0.008,
-             f"Orion  \u00b7{_last_date}  \u00b7  Data delayed ~15min  \u00b7  Bukan rekomendasi investasi",
-             fontsize=8, color=TEXT_MUT, ha='center', va='bottom', alpha=0.6)
+             f"ORION  \u00b7  {_last_date}  \u00b7  Data delayed ~15 min  \u00b7  Bukan rekomendasi — DYOR",
+             fontsize=8, color=TEXT_MUT, ha='center', va='bottom', alpha=0.65)
+
+    # Footer right: bot handle (kalau ada, tambah branding)
+    fig.text(0.98, 0.008, "t.me/OrionIDXBot",
+             fontsize=8, color=BLUE, ha='right', va='bottom', alpha=0.7,
+             fontweight='bold')
 
     # ── Save ─────────────────────────────────────────────────────────────
     buf = io.BytesIO()

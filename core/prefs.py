@@ -28,13 +28,16 @@ run_migrations(DB_PATH, [(1, "initial_prefs", _v1)])
 
 # ── Defaults — fallback kalau user belum set ──────────────────────────────────
 DEFAULTS: dict[str, Any] = {
-    "chart_period":   "3mo",      # /chart default
-    "risk_pct":       2.0,        # /sizing default risk
-    "modal":          10_000_000, # /sizing default modal
-    "scan_filter":    "semua",    # /scan default
-    "backtest_period":"2y",       # /backtest default
-    "buy_fee":        0.15,       # % fee beli (broker commission + levy)
-    "sell_fee":       0.15,       # % fee jual (broker commission + levy + pajak)
+    "chart_period":    "3mo",      # /chart default
+    "risk_pct":        2.0,        # /sizing default risk
+    "modal":           10_000_000, # /sizing default modal
+    "scan_filter":     "semua",    # /scan default
+    "backtest_period": "2y",       # /backtest default
+    "buy_fee":         0.15,       # % fee beli (broker commission + levy)
+    "sell_fee":        0.15,       # % fee jual (broker commission + levy + pajak)
+    "sl_max_atr_mult": 2.5,        # Cap SL distance: max N × ATR from entry
+    "sl_max_pct":      6.0,        # Cap SL distance: max N% dari entry (tighter dari atr_mult yg menang)
+    "share_theme":     "dark",     # /share card theme: "dark" / "light"
 }
 
 
@@ -42,6 +45,20 @@ def _conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def get_owner_pref(key: str, default: Any = None) -> Any:
+    """Baca pref owner (dari env OWNER_TELEGRAM_ID) dengan fallback ke default.
+    Convenience helper untuk modul core yang ga tahu specific user."""
+    import os
+    raw = os.getenv("OWNER_TELEGRAM_ID", "0") or "0"
+    try:
+        owner = int(raw)
+    except ValueError:
+        owner = 0
+    if owner <= 0:
+        return default if default is not None else DEFAULTS.get(key)
+    return get_pref(owner, key, default)
 
 
 def get_pref(user_id: int, key: str, default: Any = None) -> Any:

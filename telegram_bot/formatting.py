@@ -176,6 +176,36 @@ def format_signal_simple(r: dict) -> str:
         if rr:
             lines.append(f"⚖️ R:R   1:{esc(str(rr))}")
 
+    # ── Entry Now (kalau price di atas zone pullback) ──
+    en = r.get("entry_now")
+    if en and en.get("applicable"):
+        lines += ["", esc(SEP), "", "*⚡ Entry Now*"]
+        score  = en.get("score", 0)
+        total  = en.get("total", 8)
+        if en.get("valid"):
+            # Semua validasi lolos
+            en_entry = en.get("entry")
+            en_sl    = en.get("sl")
+            en_tp1   = en.get("tp1")
+            en_rr    = en.get("rr", 0)
+            lines.append(f"✅ Teknikal valid \\({score}/{total} criteria lolos\\)")
+            if en_entry and en_sl and en_tp1:
+                en_sl_pct  = (en_sl - en_entry) / en_entry * 100
+                en_tp1_pct = (en_tp1 - en_entry) / en_entry * 100
+                lines.append(f"🔵 Entry  Rp {fmt_rupiah(en_entry)} \\(current\\)")
+                lines.append(f"✅ TP1    Rp {fmt_rupiah(en_tp1)} \\({fmt_pct(en_tp1_pct)}\\)")
+                lines.append(f"🛑 SL     Rp {fmt_rupiah(en_sl)} \\({fmt_pct(en_sl_pct)}\\)")
+                lines.append(f"⚖️ R:R   1:{esc(str(en_rr))}")
+                if en_rr and en_rr < 1.5:
+                    lines.append(f"⚠️ _R:R {esc(str(en_rr))} rendah — reduce size\\._")
+        else:
+            # Ada yang fail
+            lines.append(f"⚠️ Tidak disarankan \\({score}/{total} lolos\\)")
+            failed = en.get("failed", [])
+            for f in failed[:3]:  # max 3 reason biar ga overflow
+                lines.append(f"  · {esc(f)}")
+            lines.append("_Tunggu pullback ke entry zone\\._")
+
     # Swing setup — single compact line
     sw = r.get("swing_setup")
     if sw and isinstance(sw, dict):

@@ -90,9 +90,9 @@ async def cmd_alert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid  = user.id if user else 0
     saas.ensure_user(uid, getattr(user, "username", "") or "")
 
-    if not saas.can_use_swing(uid):
+    if not saas.can_use_alert(uid):
         await update.message.reply_text(
-            "🔒 <b>Price Alert</b> tersedia mulai paket <b>Starter</b> (Rp 49.000/bulan).",
+            "🔒 <b>Price Alert</b> tersedia mulai paket <b>Pro</b> (Rp 99.000/bulan).",
             parse_mode=ParseMode.HTML,
             reply_markup=upgrade_keyboard(),
         )

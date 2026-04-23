@@ -25,6 +25,8 @@ PLAN_FEATURES = {
         "backtest":     False,
         "broadcast":    False,
         "kalkulator":   False,
+        "alert":        False,
+        "watchlist":    False,
         "edu":          True,   # gratis — hook untuk convert
     },
     "starter": {
@@ -38,6 +40,8 @@ PLAN_FEATURES = {
         "backtest":     False,
         "broadcast":    False,
         "kalkulator":   True,
+        "alert":        False,  # Pro only
+        "watchlist":    False,  # Pro only
         "edu":          True,
     },
     "pro": {
@@ -51,6 +55,8 @@ PLAN_FEATURES = {
         "backtest":     True,
         "broadcast":    True,
         "kalkulator":   True,
+        "alert":        True,
+        "watchlist":    True,
         "edu":          True,
     },
 }
@@ -292,20 +298,60 @@ def can_use_kalkulator(user_id: int) -> bool:
     return PLAN_FEATURES[get_effective_plan(user_id)]["kalkulator"]
 
 
+def can_use_alert(user_id: int) -> bool:
+    return PLAN_FEATURES[get_effective_plan(user_id)]["alert"]
+
+
+def can_use_watchlist(user_id: int) -> bool:
+    return PLAN_FEATURES[get_effective_plan(user_id)]["watchlist"]
+
+
 def can_receive_broadcast(user_id: int) -> bool:
     return PLAN_FEATURES[get_effective_plan(user_id)]["broadcast"]
 
 
 def get_pro_users() -> list[dict]:
-    """Return semua user Pro aktif — untuk auto broadcast."""
+    """Return semua user Pro aktif — untuk auto broadcast.
+
+    Gabungan: (a) user DB dengan plan='pro' aktif + (b) admin yang
+    effective-pro via ADMIN_IDS (walau DB plan=free). Tanpa (b), admin ga
+    pernah dapat broadcast otomatis walau ADMIN_IDS include ID mereka.
+    """
     init_db()
     today = date.today().isoformat()
+    by_uid: dict[int, dict] = {}
+
     with _get_conn() as conn:
         rows = conn.execute(
             "SELECT * FROM users WHERE plan='pro' AND (expire_date IS NULL OR expire_date >= ?)",
             (today,)
         ).fetchall()
-        return [dict(r) for r in rows]
+        for r in rows:
+            d = dict(r)
+            by_uid[d["user_id"]] = d
+
+    # Admin punya effective plan pro via get_effective_plan — harus include di sini
+    try:
+        from telegram_bot.config import ADMIN_IDS
+        for admin_id in ADMIN_IDS:
+            if admin_id in by_uid:
+                continue
+            u = get_user(admin_id)
+            if u:
+                u["plan"] = "pro"  # virtual pro buat konsistensi
+                by_uid[admin_id] = u
+            else:
+                by_uid[admin_id] = {
+                    "user_id":      admin_id,
+                    "username":     "",
+                    "plan":         "pro",
+                    "expire_date":  None,
+                    "signal_count": 0,
+                }
+    except Exception:
+        pass  # kalau ADMIN_IDS ga bisa diload (mis. test env), skip
+
+    return list(by_uid.values())
 
 
 # ── Admin helpers ─────────────────────────────────────────────────────────────

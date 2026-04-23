@@ -536,42 +536,58 @@ def get_trade_history(limit: int = 10) -> str:
         if not closed:
             return "📭 <b>Belum ada trade ditutup</b>\n\n<i>Tutup posisi via chat ini:</i>\n<code>tutup BBCA di 9700</code>"
 
-        total_pnl = 0.0
+        def _rp_compact(n):
+            sign    = "+" if n >= 0 else "−"
+            abs_n   = abs(n)
+            if abs_n >= 1_000_000: return f"{sign}Rp {abs_n/1_000_000:.1f}M"
+            if abs_n >= 1_000:     return f"{sign}Rp {abs_n/1_000:.0f}k"
+            return f"{sign}Rp {abs_n:.0f}"
+
+        total_pnl   = 0.0
         total_gross = 0.0
-        total_fee = 0.0
-        wins = 0
-        losses = 0
-        lines = [f"📋 <b>Riwayat Trade</b> · {len(closed)} terakhir"]
+        total_fee   = 0.0
+        wins        = 0
+        losses      = 0
+        pnls        = []
 
         for pos in closed:
             exit_p = pos.get("exit_price") or pos["entry_price"]
             pnl    = calc_pnl(pos, exit_p)
-            emo    = _pnl_emoji(pnl["raw_pnl"])
-            lines.append("")
-            lines.append(
-                f"{emo} <b>{pos['code']}</b> <code>#{pos['id']}</code> · {pos['lot']} lot\n"
-                f"<code>{_rp(pos['entry_price'])}</code> → <code>{_rp(exit_p)}</code> · "
-                f"<b>{_fmt_pct(pnl['pct_pnl'])}</b> · <b>{_fmt_rp(pnl['raw_pnl'])}</b>\n"
-                f"<i>{_fmt_date(pos.get('date_open'))} → {_fmt_date(pos.get('date_close'))}</i>"
-            )
+            pnls.append((pos, pnl))
             total_pnl   += pnl["raw_pnl"]
             total_gross += pnl.get("gross_pnl", pnl["raw_pnl"])
             total_fee   += pnl.get("total_fee", 0)
             if pnl["pct_pnl"] > 0: wins += 1
             elif pnl["pct_pnl"] < 0: losses += 1
 
+        # Sort: date_close desc (terbaru dulu)
+        from datetime import datetime as _dt
+        def _sortkey(tup):
+            s = (tup[0].get("date_close") or "").split(" ", 1)[0]
+            try: return _dt.strptime(s, "%Y-%m-%d")
+            except Exception: return _dt.min
+        pnls.sort(key=_sortkey, reverse=True)
+
         win_rate = wins / len(closed) * 100 if closed else 0
-        lines.append("")
-        lines.append(
-            f"<b>Net Total</b> <b>{_fmt_rp(total_pnl)}</b> · "
-            f"Win rate <b>{win_rate:.0f}%</b> (🟢 {wins} · 🔴 {losses})"
-        )
-        if total_fee > 0:
-            gross_sign = "+" if total_gross >= 0 else "-"
+        lines = [
+            f"📋 <b>Riwayat Trade · {len(closed)} terakhir</b>",
+            f"<i>Net {_rp_compact(total_pnl)} · WR {win_rate:.0f}% · "
+            f"🟢 {wins} · 🔴 {losses}</i>",
+            "",
+        ]
+
+        for pos, pnl in pnls:
+            emo = _pnl_emoji(pnl["raw_pnl"])
             lines.append(
-                f"<i>gross {gross_sign}{_rp(abs(total_gross))[3:]} · "
-                f"total fee Rp {total_fee:,.0f}</i>"
+                f"{emo} <b>{pos['code']}</b> <code>#{pos['id']}</code> · "
+                f"{'+' if pnl['pct_pnl'] >= 0 else '−'}{abs(pnl['pct_pnl']):.1f}% · "
+                f"{_rp_compact(pnl['raw_pnl'])}"
             )
+
+        if total_fee > 0:
+            lines.append("")
+            lines.append(f"<i>gross {_rp_compact(total_gross)} · total fee Rp {total_fee:,.0f}</i>")
+
         return "\n".join(lines)
     except Exception as e:
         return f"❌ Error: {str(e)}"

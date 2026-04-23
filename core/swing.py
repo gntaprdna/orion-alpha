@@ -493,6 +493,8 @@ def build_swing_signal(ctx, setup, support, resist):
         swing_lo=setup.get("swing_lo"),
         swing_hi=setup.get("swing_hi"),
         pattern_target=setup.get("pattern_target"),
+        entry_zone_lo=setup.get("entry_zone_lo"),
+        entry_zone_hi=setup.get("entry_zone_hi"),
     )
 
     # Position sizing

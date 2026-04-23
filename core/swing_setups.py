@@ -186,6 +186,14 @@ def _setup_breakout_volume(ctx):
     range_height = prev_high_20 - range_low_20
     pattern_target = price + range_height if range_height > 0 else None
 
+    # Trigger bar: first close yg break above prev_high_20 dalam last 5 bar
+    _trigger_ago = 0
+    for _i in range(1, min(6, len(close))):
+        if _safe_float(close.iloc[-_i]) > prev_high_20 * 1.002:
+            _trigger_ago = _i - 1
+        else:
+            break
+
     return {
         "setup_type": "Breakout-Volume",
         "setup_name": "Breakout + Volume",
@@ -199,6 +207,7 @@ def _setup_breakout_volume(ctx):
         "pattern_target": pattern_target,
         "checklist": checklist,
         "holding_days": (10, 30),
+        "trigger_bar_ago": _trigger_ago,
     }
 
 
@@ -271,6 +280,8 @@ def _setup_golden_cross_fresh(ctx):
         "swing_hi": swing_hi,
         "checklist": checklist,
         "holding_days": (10, 25),
+        # Trigger: bar dimana EMA20 cross di atas EMA50
+        "trigger_bar_ago": cross_bar_idx - 1 if cross_bar_idx else 0,
     }
 
 
@@ -756,6 +767,14 @@ def _setup_donchian_breakout(ctx):
 
     setup_name = "Donchian-55 Breakout (Turtle S2)" if broke_55 else "Donchian-20 Breakout (Turtle S1)"
 
+    # Trigger bar: first bar yg close > donch_hi_20 dalam last 5 bar
+    _trigger_ago = 0
+    for _i in range(1, min(6, len(close))):
+        if _safe_float(close.iloc[-_i]) > donch_hi_20:
+            _trigger_ago = _i - 1
+        else:
+            break
+
     return {
         "setup_type": "Donchian-Break",
         "setup_name": setup_name,
@@ -769,6 +788,7 @@ def _setup_donchian_breakout(ctx):
         "pattern_target": pattern_target,
         "checklist": checklist,
         "holding_days": (15, 45),  # trend-following = longer holds
+        "trigger_bar_ago": _trigger_ago,
     }
 
 
@@ -927,6 +947,8 @@ def _setup_supertrend_flip(ctx):
         "swing_hi": swing_hi,
         "checklist": checklist,
         "holding_days": (7, 25),
+        # Trigger: bar dimana ST flip dari bearish → bullish
+        "trigger_bar_ago": flip_bar - 1 if flip_bar else 0,
     }
 
 
@@ -1062,6 +1084,14 @@ def _setup_52week_high_breakout(ctx):
         range_20 = 2 * atr
     pattern_target = price + range_20 * 0.8
 
+    # Trigger bar: first close yg break 52W high dalam last 5 bar
+    _trigger_ago = 0
+    for _i in range(1, min(6, len(close))):
+        if _safe_float(close.iloc[-_i]) >= high_n:
+            _trigger_ago = _i - 1
+        else:
+            break
+
     return {
         "setup_type": "52W-High-Break",
         "setup_name": f"{lookback}-Bar High Breakout (Price Discovery)",
@@ -1075,6 +1105,7 @@ def _setup_52week_high_breakout(ctx):
         "pattern_target": pattern_target,
         "checklist": checklist,
         "holding_days": (10, 30),
+        "trigger_bar_ago": _trigger_ago,
     }
 
 

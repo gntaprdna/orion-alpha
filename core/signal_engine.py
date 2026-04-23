@@ -621,7 +621,7 @@ def generate_signal(code):
                 f"({_recent_gap['bars_ago']} bar lalu) — perhatikan fill"
             )
 
-    return {
+    result = {
         "code":code.upper(),"price":price,"prev_close":prev_close,"price_chg":price_chg,
         "price_chg_pct":price_chg_pct,"last_date":last_date,
         "signal":sig,"score":pct_score,"raw_score":round(total,3),
@@ -674,6 +674,31 @@ def generate_signal(code):
         "trend_profile": _trend_profile,
         "trendiness": _trendiness,
     }
+
+    # ── v2.3: Entry Now validation ───────────────────────────────────────────
+    # Kalau price > entry_zone_hi (missed pullback), hitung apakah entry di
+    # current price masih aman secara teknikal (8 criteria).
+    try:
+        _ezhi = (swing_setup or {}).get("entry_zone_hi")
+        if _ezhi and price > _ezhi:
+            from core.entry_validator import validate_entry_now, calc_entry_now_levels
+            _validation = validate_entry_now(result)
+            _levels     = calc_entry_now_levels(result)
+            result["entry_now"] = {
+                "applicable": True,
+                "valid":      _validation["valid"],
+                "score":      _validation["score"],
+                "total":      _validation["total"],
+                "criteria":   _validation["criteria"],
+                "failed":     _validation["failed"],
+                **_levels,
+            }
+        else:
+            result["entry_now"] = {"applicable": False}
+    except Exception as _e:
+        result["entry_now"] = {"applicable": False, "error": str(_e)[:100]}
+
+    return result
 
 def mtf_signal(code):
     results={}

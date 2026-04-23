@@ -92,10 +92,10 @@ def _format_broadcast(code: str, r: dict) -> str | None:
 
 
 def _explain_keyboard(code: str) -> InlineKeyboardMarkup:
-    """Tombol 'Jelasin kenapa' untuk trigger narrated explanation via Qwen 3B."""
+    """Tombol 'Reason' untuk trigger narrated explanation."""
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton("🤔 Jelasin kenapa", callback_data=f"swex:{code}"),
-        InlineKeyboardButton("📊 Swing",          callback_data=f"swing:{code}"),
+        InlineKeyboardButton("🤔 Reason",  callback_data=f"swex:{code}"),
+        InlineKeyboardButton("📊 Swing",   callback_data=f"swing:{code}"),
     ]])
 
 

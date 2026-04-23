@@ -1,4 +1,4 @@
-# 🤖 Orion v2.2.0
+# 🤖 Orion v2.3.0
 
 > Bot analisis teknikal & fundamental saham Bursa Efek Indonesia (BEI/IDX) — **Telegram-first**, plus Discord bot & Web dashboard. Dulu dikenal sebagai SignalBot IDX.
 
@@ -6,8 +6,38 @@
 ![Telegram](https://img.shields.io/badge/python--telegram--bot-21+-2CA5E0?style=flat&logo=telegram&logoColor=white)
 ![discord.py](https://img.shields.io/badge/discord.py-2.3+-5865F2?style=flat&logo=discord&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat&logo=fastapi&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-134_tests-0A9EDC?style=flat&logo=pytest&logoColor=white)
+![pytest](https://img.shields.io/badge/pytest-161_tests-0A9EDC?style=flat&logo=pytest&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat)
+
+---
+
+## 🌟 Highlights v2.3.0
+
+**Signal engine — Smarter entry/exit:**
+- 🎯 **Entry Now validation** — 8 criteria (RSI, BB, MACD, volume, EMA stack, volatility, trend) untuk decide pullback vs entry current
+- 🛡 **SL safety cap universal** — max 2.5×ATR atau 6% dari entry, configurable via `/prefs`
+- 📈 **TP1 resistance-first** — prioritize level teknikal dalam 1.5R–6R, fallback 2R/3R smart
+- 🔒 **Zone validation** — SL wajib di luar entry zone (bullish: below, bearish: above)
+- ⚡ **Trigger bar tracking** — marker `▲` di chart nempel di bar where setup actually triggered (5 setup: Golden-Cross, Breakout-Volume, Supertrend-Flip, Donchian-Break, 52W-High-Break)
+
+**UI/UX overhaul:**
+- 📊 **Chart full overhaul TradingView-style** — solid teal/slate candles, right-side Y-axis, floating price badge, EMA legend, setup marker dgn quality score, pattern zone shading, watermark
+- 💼 **Portfolio clean view** — equity breakdown dengan progress bar ▰▱, Opsi A ringkas (1 baris/trade), pagination + filter + period selector
+- 🎨 **Share card dark/light toggle** — `/prefs set share_theme dark|light`, 1080×1350 Instagram-friendly
+- 🚨 **Upgrade page refreshed** — plan cards dengan divider ━━━, cleaner hierarchy
+
+**New features:**
+- 🎨 **`/share`** — generate PNG kartu signal buat forward ke Threads/IG/grup
+- ✍️ **`/threads`** — draft konten Threads pakai Qwen 3B lokal (Morning Brief, Closing, Edu Tip, Swing Alert, Custom)
+- 🔔 **Price alert + personal watchlist** — moved to **Pro tier** (Rp 99k/bln)
+- 💬 **Admin DM button** di /upgrade — tap langsung buka chat admin
+- 📅 **Trade date override** — catat trade lampau dengan `tgl 15 april 2026`
+
+**Reliability:**
+- 🔁 **yfinance auto-retry** 3× exponential backoff
+- 📝 **Structured error logging** — detect stage mana gagal (df_full/df_display/signal/exception)
+- ♻️ **Auto-retry di handler** — kalau yfinance hiccup, retry sekali sebelum give up
+- 🧪 **161 unit test** — semua pure-fn, no network, <4s runtime
 
 ---
 
@@ -21,7 +51,6 @@
 - 📤 **Export XLSX** — portfolio ke Excel dengan formatting rapi (fee, P&L, color code)
 - 🎓 **Tutorial interaktif** — onboarding 5-step untuk user baru
 - 🛡 **Auto-backup DB harian** + retry yfinance + test isolation
-- 🧪 **134 unit test** — pure-function tests tanpa network
 
 ---
 

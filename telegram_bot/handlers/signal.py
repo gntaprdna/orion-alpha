@@ -4,6 +4,9 @@ Handler analisis teknikal yang panggil core/ modules.
 """
 import asyncio
 import io
+import logging
+
+logger = logging.getLogger(__name__)
 from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
@@ -129,22 +132,64 @@ async def cmd_chart(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.chat.send_action("upload_photo")
 
     loop = asyncio.get_event_loop()
-    try:
-        # generate_full_chart returns (buf, patterns, levels)
-        result = await loop.run_in_executor(None, generate_full_chart, code, period)
-        buf, patterns, levels = result if result else (None, [], {})
-    except Exception as e:
-        await update.message.reply_text(
-            f"❌ Error generate chart *{esc(code)}*: {esc(str(e)[:100])}",
-            parse_mode=ParseMode.MARKDOWN_V2,
-        )
-        return
+
+    async def _try_generate():
+        try:
+            result = await loop.run_in_executor(None, generate_full_chart, code, period)
+            return result if result else (None, [], {})
+        except Exception as e:
+            logger.error(f"[cmd_chart] {code} exception: {e}", exc_info=True)
+            return (None, [], {"error": "exception", "msg": str(e)[:100]})
+
+    # First attempt
+    buf, patterns, levels = await _try_generate()
+
+    # C: auto-retry sekali kalau transient (yfinance_no_data) — mungkin cuma hiccup
+    if buf is None and levels.get("error") == "yfinance_no_data":
+        await asyncio.sleep(2.5)
+        buf, patterns, levels = await _try_generate()
 
     if buf is None:
-        await update.message.reply_text(
-            f"❌ Data chart tidak tersedia untuk *{esc(code)}*\\.",
-            parse_mode=ParseMode.MARKDOWN_V2,
-        )
+        # A: differentiated error message based on failure reason
+        err = (levels or {}).get("error", "unknown")
+        if err == "yfinance_no_data":
+            # Masih transient setelah retry — cek apakah kode memang valid via get_price
+            from core.data import get_price
+            try:
+                _p = await loop.run_in_executor(None, get_price, code)
+            except Exception:
+                _p = None
+            if _p and _p.get("price"):
+                msg = (
+                    f"❌ *{esc(code)}* \\- Data yfinance ga merespons "
+                    f"\\(retry gagal\\)\\.\n"
+                    f"Kemungkinan *rate limit sesaat*\\. Coba lagi dalam 1 menit\\."
+                )
+            else:
+                msg = (
+                    f"❌ *{esc(code)}* \\- Kode tidak valid atau saham delisted\\.\n"
+                    f"Cek ejaan\\. Contoh valid: BBCA, TLKM, BBRI\\."
+                )
+        elif err == "insufficient_history":
+            rows = (levels or {}).get("rows", 0)
+            msg = (
+                f"❌ *{esc(code)}* \\- History data cuma {rows} hari\\.\n"
+                f"Saham baru IPO atau period terlalu panjang\\. Coba period lebih pendek\\."
+            )
+        elif err == "signal_failed":
+            msg = (
+                f"❌ *{esc(code)}* \\- Gagal generate sinyal teknikal\\.\n"
+                f"Data harga valid tapi ada masalah kalkulasi\\. Coba lagi atau coba saham lain\\."
+            )
+        elif err == "exception":
+            _emsg = (levels or {}).get("msg", "unknown")
+            msg = f"❌ Error render chart *{esc(code)}*: {esc(_emsg)}"
+        else:
+            msg = (
+                f"❌ Data chart tidak tersedia untuk *{esc(code)}*\\.\n"
+                f"Coba lagi dalam beberapa saat\\."
+            )
+        await update.message.reply_text(msg, parse_mode=ParseMode.MARKDOWN_V2)
         return
 
     # Caption with key levels

@@ -28,6 +28,9 @@ for _id in _admin_raw.split(","):
 PAYMENT_REKENING = os.getenv("PAYMENT_REKENING", "").strip()
 PAYMENT_QRIS     = os.getenv("PAYMENT_QRIS", "").strip()
 
+# Admin Telegram username untuk kontak pembayaran (tanpa @)
+ADMIN_CONTACT_USERNAME = os.getenv("ADMIN_CONTACT_USERNAME", "").strip().lstrip("@")
+
 # ── Owner AI (restricted access) ─────────────────────────────────────────────
 _owner_raw = os.getenv("OWNER_TELEGRAM_ID", "").strip()
 OWNER_TELEGRAM_ID: int = int(_owner_raw) if _owner_raw.isdigit() else 0

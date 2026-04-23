@@ -295,7 +295,7 @@ Pattern: `<prefix>:<action>[:<param>]`
 ### SaaS Tier Gating
 
 Feature access via `core.saas.can_use_X(user_id)` → bool. Current gates:
-- `can_use_chart`, `can_use_fa`, `can_scan_all`, `can_use_backtest`, `can_use_swing`, `can_use_sizing`, `can_use_fascan`, `can_use_kalkulator`, `can_receive_broadcast`
+- `can_use_chart`, `can_use_fa`, `can_scan_all`, `can_use_backtest`, `can_use_swing`, `can_use_sizing`, `can_use_fascan`, `can_use_kalkulator`, `can_receive_broadcast`, `can_use_alert` (Pro), `can_use_watchlist` (Pro)
 
 Pattern di handler:
 ```python

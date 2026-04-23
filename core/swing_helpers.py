@@ -445,10 +445,37 @@ def _chandelier_trail(df, atr_v, trend_state, direction="bullish", lookback=22):
 
 # ── SETUP-SPECIFIC SL/TP CALCULATOR ────────────────────────────────────────────
 
+def _get_sl_caps() -> tuple[float, float]:
+    """Baca (sl_max_atr_mult, sl_max_pct) dari prefs owner. Fallback (2.5, 6.0)."""
+    try:
+        from core.prefs import get_owner_pref
+        mult = float(get_owner_pref("sl_max_atr_mult", 2.5))
+        pct  = float(get_owner_pref("sl_max_pct",      6.0))
+        return mult, pct
+    except Exception:
+        return 2.5, 6.0
+
+
+# ── TP1 sizing constants (hard-coded) ─────────────────────────────────────────
+# Pakai resistance teknikal dulu (atau support buat bearish) dalam range ini.
+# Di luar range: fallback ke R multiple.
+_TP1_MIN_R       = 1.5   # Min R:R buat TP1. Di bawah ini = resistance dianggap noise
+_TP1_MAX_R       = 6.0   # Max R:R via resistance. Di atas ini = resistance terlalu jauh
+_TP1_FALLBACK_R  = 2.0   # Kalau resistance out of range, default TP1 = 2R
+_TP1_FAR_FALLBACK_R = 3.0  # Kalau resistance terlalu jauh, pakai 3R (masih optimistic)
+
+
 def _swing_sltp(setup_type, direction, entry, atr_v, support, resist,
-                swing_lo=None, swing_hi=None, pattern_target=None):
+                swing_lo=None, swing_hi=None, pattern_target=None,
+                entry_zone_lo=None, entry_zone_hi=None):
     """
     Hitung SL/TP berdasarkan jenis setup (bukan generic).
+
+    Args:
+        entry_zone_lo/hi: Kalau ada (pullback setup), SL akan divalidasi
+            di luar zone (bullish: SL < zone_lo - 0.3×ATR, bearish: SL > zone_hi + 0.3×ATR).
+            Ini mencegah SL invalid di antara zone dan current price.
+
     Return: dict dengan sl, tp1, tp2, rr, sl_reason, tp1_reason, tp2_reason.
     """
     result = {"sl": entry, "tp1": entry, "tp2": entry, "rr": 0.0,
@@ -545,6 +572,28 @@ def _swing_sltp(setup_type, direction, entry, atr_v, support, resist,
             result["sl"] = round(entry - 1.5 * atr_v, 0)
             result["sl_reason"] = "Entry - 1.5 ATR"
 
+        # ── Safety cap: SL max distance = tighter of (atr_mult×ATR, pct×entry) ──
+        # Configurable via /prefs set sl_max_atr_mult / sl_max_pct
+        _sl_atr_mult, _sl_pct = _get_sl_caps()
+        max_dist = min(_sl_atr_mult * atr_v, entry * _sl_pct / 100.0)
+        min_sl = entry - max_dist
+        if result["sl"] < min_sl:
+            _orig = result["sl"]
+            result["sl"] = round(min_sl, 0)
+            result["sl_reason"] += f" (capped from Rp {_orig:,.0f} — max {_sl_pct:.1f}%)"
+
+        # ── Zone validation: SL wajib di bawah entry zone (kalau pullback setup) ──
+        # Mencegah SL invalid "di dalam" entry zone yang bikin SL > entry kalau
+        # user limit-buy di zone_hi.
+        if entry_zone_lo is not None and entry_zone_lo > 0:
+            zone_floor = entry_zone_lo - 0.3 * atr_v
+            if result["sl"] >= zone_floor:
+                _orig = result["sl"]
+                result["sl"] = round(zone_floor, 0)
+                result["sl_reason"] += (
+                    f" (adjusted below entry zone Rp {entry_zone_lo:,.0f})"
+                )
+
         risk = entry - result["sl"]
         if risk <= 0:
             risk = atr_v  # fallback
@@ -563,15 +612,32 @@ def _swing_sltp(setup_type, direction, entry, atr_v, support, resist,
             result["tp2_reason"] = "1.5× measured move dari depth koreksi"
         else:
             # Generic TP untuk setup lain
-            # TP1: 1R (first resistance OR 1x risk) — partial exit di sini
-            tp1_r = entry + risk * 1.0
-            if resists_above and (resists_above[0] - entry) <= risk * 2.5:
-                tp1_candidate = resists_above[0] * 0.995
-                result["tp1"] = round(max(tp1_candidate, tp1_r), 0)
-                result["tp1_reason"] = f"Resistance Rp {resists_above[0]:,.0f} (≈1R)"
+            # TP1: prioritize resistance teknikal dalam range [1.5R, 6R]
+            # Di luar range → fallback R multiple (2R dekat / 3R jauh)
+            if resists_above and risk > 0:
+                candidate = resists_above[0] * 0.995   # 0.5% di bawah R1
+                dist_r    = (candidate - entry) / risk
+                if _TP1_MIN_R <= dist_r <= _TP1_MAX_R:
+                    result["tp1"]        = round(candidate, 0)
+                    result["tp1_reason"] = (
+                        f"Resistance Rp {resists_above[0]:,.0f} ({dist_r:.1f}R)"
+                    )
+                elif dist_r > _TP1_MAX_R:
+                    result["tp1"]        = round(entry + risk * _TP1_FAR_FALLBACK_R, 0)
+                    result["tp1_reason"] = (
+                        f"{_TP1_FAR_FALLBACK_R:.0f}R (resistance Rp {resists_above[0]:,.0f} "
+                        f"terlalu jauh, {dist_r:.1f}R)"
+                    )
+                else:
+                    # dist_r < 1.5R → resistance dianggap noise, pakai fallback 2R
+                    result["tp1"]        = round(entry + risk * _TP1_FALLBACK_R, 0)
+                    result["tp1_reason"] = (
+                        f"{_TP1_FALLBACK_R:.0f}R (resistance Rp {resists_above[0]:,.0f} "
+                        f"terlalu dekat, {dist_r:.1f}R)"
+                    )
             else:
-                result["tp1"] = round(tp1_r, 0)
-                result["tp1_reason"] = "1R (Risk = Reward)"
+                result["tp1"]        = round(entry + risk * _TP1_FALLBACK_R, 0)
+                result["tp1_reason"] = f"{_TP1_FALLBACK_R:.0f}R (no resistance detected)"
 
             # TP2: 2R OR measured move from pattern / next resistance
             if pattern_target and pattern_target > result["tp1"]:
@@ -603,18 +669,53 @@ def _swing_sltp(setup_type, direction, entry, atr_v, support, resist,
             result["sl"] = round(entry + 1.5 * atr_v, 0)
             result["sl_reason"] = "Entry + 1.5 ATR"
 
+        # ── Safety cap (bearish): SL max distance di atas entry ──
+        _sl_atr_mult, _sl_pct = _get_sl_caps()
+        max_dist = min(_sl_atr_mult * atr_v, entry * _sl_pct / 100.0)
+        max_sl = entry + max_dist
+        if result["sl"] > max_sl:
+            _orig = result["sl"]
+            result["sl"] = round(max_sl, 0)
+            result["sl_reason"] += f" (capped from Rp {_orig:,.0f} — max {_sl_pct:.1f}%)"
+
+        # ── Zone validation (bearish): SL wajib di atas entry zone ──
+        if entry_zone_hi is not None and entry_zone_hi > 0:
+            zone_ceil = entry_zone_hi + 0.3 * atr_v
+            if result["sl"] <= zone_ceil:
+                _orig = result["sl"]
+                result["sl"] = round(zone_ceil, 0)
+                result["sl_reason"] += (
+                    f" (adjusted above entry zone Rp {entry_zone_hi:,.0f})"
+                )
+
         risk = result["sl"] - entry
         if risk <= 0:
             risk = atr_v
 
-        tp1_r = entry - risk * 1.0
-        if supports_below and (entry - supports_below[0]) <= risk * 2.5:
-            tp1_candidate = supports_below[0] * 1.005
-            result["tp1"] = round(min(tp1_candidate, tp1_r), 0)
-            result["tp1_reason"] = f"Support Rp {supports_below[0]:,.0f} (≈1R)"
+        # TP1 (bearish): prioritize support teknikal dalam range [1.5R, 6R]
+        if supports_below and risk > 0:
+            candidate = supports_below[0] * 1.005   # 0.5% di atas S1
+            dist_r    = (entry - candidate) / risk
+            if _TP1_MIN_R <= dist_r <= _TP1_MAX_R:
+                result["tp1"]        = round(candidate, 0)
+                result["tp1_reason"] = (
+                    f"Support Rp {supports_below[0]:,.0f} ({dist_r:.1f}R)"
+                )
+            elif dist_r > _TP1_MAX_R:
+                result["tp1"]        = round(entry - risk * _TP1_FAR_FALLBACK_R, 0)
+                result["tp1_reason"] = (
+                    f"{_TP1_FAR_FALLBACK_R:.0f}R (support Rp {supports_below[0]:,.0f} "
+                    f"terlalu jauh, {dist_r:.1f}R)"
+                )
+            else:
+                result["tp1"]        = round(entry - risk * _TP1_FALLBACK_R, 0)
+                result["tp1_reason"] = (
+                    f"{_TP1_FALLBACK_R:.0f}R (support Rp {supports_below[0]:,.0f} "
+                    f"terlalu dekat, {dist_r:.1f}R)"
+                )
         else:
-            result["tp1"] = round(tp1_r, 0)
-            result["tp1_reason"] = "1R"
+            result["tp1"]        = round(entry - risk * _TP1_FALLBACK_R, 0)
+            result["tp1_reason"] = f"{_TP1_FALLBACK_R:.0f}R (no support)"
 
         if pattern_target and pattern_target < result["tp1"]:
             result["tp2"] = round(pattern_target, 0)

@@ -79,11 +79,11 @@ async def cmd_watchlist(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid  = user.id if user else 0
     saas.ensure_user(uid, getattr(user, "username", "") or "")
 
-    # Gate ke Starter+ (sejalan dengan alert — mereka fitur-fitur "pro trader")
-    if not saas.can_use_swing(uid):
+    # Gate ke Pro only (sejalan dengan /alert)
+    if not saas.can_use_watchlist(uid):
         await update.message.reply_text(
-            "🔒 <b>Watchlist pribadi</b> tersedia mulai paket <b>Starter</b> "
-            "(Rp 49.000/bulan).",
+            "🔒 <b>Watchlist pribadi</b> tersedia mulai paket <b>Pro</b> "
+            "(Rp 99.000/bulan).",
             parse_mode=ParseMode.HTML,
             reply_markup=upgrade_keyboard(),
         )
@@ -184,8 +184,8 @@ async def callback_watchlist(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     uid   = query.from_user.id if query.from_user else 0
 
-    if not saas.can_use_swing(uid):
-        await query.answer("🔒 Starter+", show_alert=True)
+    if not saas.can_use_watchlist(uid):
+        await query.answer("🔒 Pro only", show_alert=True)
         return
 
     await query.answer()

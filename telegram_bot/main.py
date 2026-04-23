@@ -24,6 +24,8 @@ from telegram_bot.handlers import analysis, edu, ai_chat, portfolio_chat, conten
 from telegram_bot.handlers import alerts as alerts_handler, debrief, tutorial, export
 from telegram_bot.handlers import prefs as prefs_handler, screener
 from telegram_bot.handlers import watchlist as watchlist_handler
+from telegram_bot.handlers import threads as threads_handler
+from telegram_bot.handlers import share as share_handler
 from telegram_bot.broadcast import run_swing_broadcast, callback_swex
 
 
@@ -174,6 +176,13 @@ def main():
     # ── Personal Watchlist (Starter+) ─────────────────────────────────────────
     app.add_handler(CommandHandler("watchlist", watchlist_handler.cmd_watchlist, filters=_private))
     app.add_handler(CallbackQueryHandler(watchlist_handler.callback_watchlist, pattern=r"^wl:"))
+
+    # ── Threads Writer (owner only, Qwen 3B lokal) ────────────────────────────
+    app.add_handler(CommandHandler("threads", threads_handler.cmd_threads, filters=_private))
+    app.add_handler(CallbackQueryHandler(threads_handler.callback_threads, pattern=r"^th:"))
+
+    # ── /share — PNG card buat share ke social ────────────────────────────────
+    app.add_handler(CommandHandler("share", share_handler.cmd_share, filters=_private))
 
     app.add_handler(MessageHandler(
         filters.TEXT & ~filters.COMMAND & _private,
