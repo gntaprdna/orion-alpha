@@ -1,0 +1,46 @@
+# Environment
+.env
+.env.local
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Data & Database
+data/
+*.db
+*.sqlite
+
+# Generated files (charts, exports) — exclude brand assets below
+*.png
+*.jpg
+*.jpeg
+
+# Brand assets — track these in git for Vercel static serving
+!dashboard/static/orion-logo.png
+!dashboard/static/orion-logo-original.png
+!dashboard/static/sample-chart.png
+!dashboard/static/og-image.png
+
+# Telegram bot static assets (QRIS, etc) — bundled to Railway
+!telegram_bot/assets/*.png
+
+# Generated docs (PDFs re-generated from docs/*.py)
+docs/*.pdf
+
+# Windows/WSL2 metadata streams
+*:Zone.Identifier
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.claude/

@@ -1,0 +1,23 @@
+# Fly.io config for Orion Alpha Telegram bot.
+# App name is global on Fly — rename if "orion-alpha-bot" is already taken.
+app = "orion-alpha-bot"
+primary_region = "sin"   # Singapore — closest to IDX users + Telegram BOM POP
+
+[build]
+
+[env]
+  SIGNALBOT_DATA_DIR = "/data"
+  TZ                 = "Asia/Jakarta"
+
+[[mounts]]
+  source      = "signalbot_data"
+  destination = "/data"
+
+[[vm]]
+  cpu_kind  = "shared"
+  cpus      = 1
+  memory_mb = 256
+
+# No [http_service] block on purpose — this is a long-polling worker, not a
+# web app. Without an HTTP service Fly keeps the Machine always-on (no
+# auto-stop), which is what we want for a Telegram polling loop.

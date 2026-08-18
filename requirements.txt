@@ -1,0 +1,25 @@
+discord.py>=2.3.0
+yfinance>=0.2.37
+pandas>=2.0.0
+numpy>=1.24.0
+python-dotenv>=1.0.0
+pytz>=2024.1
+requests>=2.31.0
+mplfinance>=0.12.10b0
+matplotlib>=3.8.0
+# Telegram bot
+python-telegram-bot>=21.0
+feedparser>=6.0.0
+apscheduler>=3.10.0
+# Orion AI
+google-genai>=1.0.0
+ollama>=0.3.0
+openai>=1.30.0  # OpenRouter client (used by ai/agent.py)
+# Export
+openpyxl>=3.1.0
+fpdf2>=2.7.0  # PDF research reports (ai/research_agent export)
+# API Server (Orion Alpha REST endpoint)
+flask>=3.0.0
+# Cloud sync (portfolio mirror)
+supabase>=2.0.0
+notion-client>=2.2.0
