@@ -1,15 +1,30 @@
-# 🤖 Orion Alpha v2.6
+# 🤖 Orion Alpha v3.0
 
 > Bot analisis teknikal & fundamental saham Bursa Efek Indonesia (BEI/IDX) — **Telegram-first**, plus Discord bot. Web dashboard hidup di repo terpisah.
 
 [![Telegram](https://img.shields.io/badge/Telegram-orion__idx__bot-2CA5E0?style=flat&logo=telegram&logoColor=white)](https://t.me/orion_idx_bot)
 [![Discord](https://img.shields.io/badge/Discord-Community-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/rSAPFDgewe)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-213_tests-0A9EDC?style=flat&logo=pytest&logoColor=white)
-![Version](https://img.shields.io/badge/version-2.6-cyan?style=flat)
+![pytest](https://img.shields.io/badge/pytest-220_tests-0A9EDC?style=flat&logo=pytest&logoColor=white)
+![Version](https://img.shields.io/badge/version-3.0-cyan?style=flat)
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat)
 
 **Quick links:** [📱 Telegram Bot](https://t.me/orion_idx_bot) · [💬 Discord Server](https://discord.gg/rSAPFDgewe) · [🐙 GitHub](https://github.com/gencode22/orion-alpha) · [📊 Strategy methodology](docs/strategy.md) · [🧪 Backtest report](docs/backtest.md)
+
+---
+
+## 🌟 Highlights v3.0
+
+**Presisi Fraksi Harga BEI/IDX & Fix Chart Historis:**
+- 🇮🇩 **Presisi Fraksi Harga Resmi BEI (Tick Size):** Seluruh kalkulasi level trading (**Entry Zone**, **Stop Loss**, dan **Take Profit 1–3**) kini secara otomatis dibulatkan tepat mengikuti aturan fraksi harga resmi Bursa Efek Indonesia:
+  - `< Rp 200`: Tick Rp 1
+  - `Rp 200 – < Rp 500`: Tick Rp 2
+  - `Rp 500 – < Rp 2.000`: Tick Rp 5
+  - `Rp 2.000 – < Rp 5.000`: Tick Rp 10
+  - `≥ Rp 5.000`: Tick Rp 25
+  - *SL & Entry Low* dibulatkan ke bawah (*floor*); *TP1–TP3 & Entry High* dibulatkan ke atas (*ceil*).
+- 📅 **Historical Chart Signal Resolution Fix:** Command `/chart KODE [tanggal]` (mis. `/chart CUAN 2026-08-12`) kini secara presisi mengevaluasi sinyal dan merender garis Entry, SL, dan TP berdasarkan tanggal historis yang diminta (sebelumnya terikat pada status sinyal hari berjalan).
+- 🧪 **220 pytest unit tests** (~5s, no network) — lulus 100% termasuk pengujian pembulatan fraksi harga BEI & historical signal resolution.
 
 ---
 
